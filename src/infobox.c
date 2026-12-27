@@ -12,29 +12,35 @@
 #include <font5x7.h>
 #include <highscore.h>
 #include <music.h>
+#include <game_config.h>
 #include <status.h>
 #include <strings.h>
 #include <util.h>
 
 #include <infobox.h>
 
-#define INFOBOX_BOUNDS_X 0
-#define INFOBOX_BOUNDS_Y 128
-#define INFOBOX_BOUNDS_W 127
-#define INFOBOX_BOUNDS_H 31
+/* a line along the top, numbers below it, and a bar under each number */
+#define BOX_Y 128
+#define BOX_H 32
+#define VALUE_Y (BOX_Y + 5)
+#define BAR_Y (BOX_Y + 23)
+#define BAR_W 58
+#define BAR_H 5
+#define LEFT_X 3
+#define RIGHT_X (SCREEN_W - LEFT_X - BAR_W)
+#define RIGHT_END (SCREEN_W - LEFT_X)
+#define ICON_Y (VALUE_Y + 3)
+#define COINS_X (LEFT_X + 11) /* after the icon */
+#define PITCH (FONT_WIDTH * 2 + 2) /* one character at scale 2 */
+#ifndef GOD_MODE
+#define COIN_SCALE(digits, target) 2
+#else /* god mode's long counts need the small font to fit */
+#define COIN_SCALE(digits, target)                                             \
+  ((target) && (digits) + digit_count(target) >= 5 ? 1 : 2)
+#endif
 
-#define COINS_OFFSET_X (INFOBOX_BOUNDS_X + 5)
-#define TIME_TITLE_OFFSET_X (INFOBOX_BOUNDS_W - ((FONT_WIDTH + 2) * 4) - 5)
-#define TIME_S_OFFSET_X (INFOBOX_BOUNDS_W - (FONT_WIDTH * 2) - 5)
-#define TIME_INF_OFFSET_X (INFOBOX_BOUNDS_W - (FONT_WIDTH * 2 * 3) - 5)
-#define STATUS_OFFSET_X ((INFOBOX_BOUNDS_W / 2) - FONT_WIDTH)
-
-#define TITLE_POS_Y (INFOBOX_BOUNDS_Y + 3)
-#define VALUE_POS_Y                                                            \
-  ((INFOBOX_BOUNDS_Y + INFOBOX_BOUNDS_H / 2 - FONT_HEIGHT / 2) + 2)
-
-#define FONT_SPACER 5
-#define FONTx2_BASE ((FONT_WIDTH * 2) + 2)
+static const uint8_t s_coin_icon[] = {0x3c, 0x7e, 0xfb, 0xfb,
+                                      0xfb, 0xfb, 0x7e, 0x3c};
 
 static uint32_t s_last_ms = 0;
 static uint16_t s_elapsed_ms = 0;
@@ -42,59 +48,74 @@ static bool s_should_render_infobox = true;
 static cfg_u8 s_infobox_coins_count = 0, s_infobox_coins_target = 0;
 static uint16_t s_infobox_time = 0, s_infobox_time_tick = 0;
 
-static void s_try_render_infobox_data() {
+static void s_bar(uint8_t x, uint16_t value, uint16_t full, uint16_t colour) {
+  uint8_t filled = value >= full ? BAR_W : value * BAR_W / full;
+
+  fill_rect(x, BAR_Y, filled, BAR_H, colour);
+  fill_rect(x + filled, BAR_Y, BAR_W - filled, BAR_H, HUD_EMPTY_COLOUR);
+}
+
+static void s_render_coins(void) {
+  uint16_t count = s_infobox_coins_count, target = s_infobox_coins_target;
+  uint8_t digits = digit_count(count);
+  uint8_t scale = COIN_SCALE(digits, target);
+  uint8_t pitch = scale == 2 ? PITCH : FONT_WIDTH + 2;
+
+  print_number(count, scale, COINS_X, VALUE_Y,
+               count < target ? COLOUR_WHITE : COLOUR_GOLD, COLOUR_BLACK);
+
+  if (target) {
+    uint8_t x = COINS_X + digits * pitch;
+    print_text(STRING(INFOBOX_COINS_SEPARATOR), scale, x, VALUE_Y, COLOUR_SILVER,
+               COLOUR_BLACK);
+    print_number(target, scale, x + pitch, VALUE_Y, COLOUR_SILVER,
+                 COLOUR_BLACK);
+    s_bar(LEFT_X, count, target, COLOUR_GOLD);
+  }
+}
+
+static void s_render_time(void) {
+  if (s_infobox_time == 0) { /* Endless: the score to beat */
+    uint16_t best = highscore_get();
+    if (s_infobox_coins_count > best)
+      best = s_infobox_coins_count;
+
+    print_number(best, 2, RIGHT_END + 2 - digit_count(best) * PITCH, VALUE_Y,
+                 COLOUR_GOLD, COLOUR_BLACK);
+    return;
+  }
+
+  uint16_t left = s_infobox_time_tick;
+  uint16_t colour = left > TEMPO_LOW_1_S   ? COLOUR_LIME
+                    : left > TEMPO_LOW_3_S ? COLOUR_GOLD
+                                           : COLOUR_RED;
+  uint8_t x = RIGHT_END + 2 - (digit_count(left) + 1) * PITCH;
+
+  /* wipe the digit left behind when the number gets shorter */
+  fill_rect(x - PITCH, VALUE_Y, PITCH, FONT_HEIGHT * 2, COLOUR_BLACK);
+  print_number(left, 2, x, VALUE_Y, colour, COLOUR_BLACK);
+  print_text(STRING(INFOBOX_TIME_SUFFIX_S), 2, RIGHT_END + 2 - PITCH, VALUE_Y,
+             colour, COLOUR_BLACK);
+  s_bar(RIGHT_X, left, s_infobox_time, colour);
+}
+
+static void s_try_render_infobox_data(void) {
   if (s_should_render_infobox && !message_showing()) {
-    uint8_t coins_digits = digit_count(s_infobox_coins_count);
-    uint16_t coins_colour = s_infobox_coins_count < s_infobox_coins_target &&
-                                    s_infobox_coins_target != 0
-                                ? COLOUR_RED
-                                : COLOUR_GREEN;
-    print_number(s_infobox_coins_count, 2, COINS_OFFSET_X, VALUE_POS_Y,
-                 coins_colour, COLOUR_BLACK);
-
-    if (s_infobox_coins_target != 0) {
-      uint8_t coins_seperator_placement =
-          (FONTx2_BASE * coins_digits) + FONT_SPACER;
-      uint8_t coins_target_placement =
-          (FONTx2_BASE * (coins_digits + 1)) + FONT_SPACER;
-
-      print_text(STRING(INFOBOX_COINS_SEPARATOR), 2, coins_seperator_placement,
-                 VALUE_POS_Y, COLOUR_WHITE, COLOUR_BLACK);
-      print_number(s_infobox_coins_target, 2, coins_target_placement,
-                   VALUE_POS_Y, COLOUR_GOLD, COLOUR_BLACK);
-    }
-
-    if (s_infobox_time != 0) {
-      uint8_t time_digits = digit_count(s_infobox_time_tick) + 1;
-      uint8_t time_placement = (FONTx2_BASE * time_digits) + FONT_SPACER;
-
-      if (time_digits <= 3) /* number has 1 or 2 digits */
-        fill_rect(INFOBOX_BOUNDS_W - time_placement - FONTx2_BASE, VALUE_POS_Y,
-                  FONT_WIDTH * 2, FONT_HEIGHT * 2, COLOUR_BLACK);
-
-      print_number(s_infobox_time_tick, 2, INFOBOX_BOUNDS_W - time_placement,
-                   VALUE_POS_Y, COLOUR_WHITE, COLOUR_BLACK);
-      print_text(STRING(INFOBOX_TIME_SUFFIX_S), 2, TIME_S_OFFSET_X, VALUE_POS_Y,
-                 COLOUR_WHITE, COLOUR_BLACK);
-    } else
-      print_text(STRING(INFOBOX_TIME_INF), 2, TIME_INF_OFFSET_X, VALUE_POS_Y,
-                 COLOUR_WHITE, COLOUR_BLACK);
-
+    s_render_time(); /* first: its wipe can reach the coins */
+    s_render_coins();
     s_should_render_infobox = false;
   }
 }
 
-static void s_render_infobox_header(void) {
-  draw_rect(INFOBOX_BOUNDS_X, INFOBOX_BOUNDS_Y, INFOBOX_BOUNDS_W,
-            INFOBOX_BOUNDS_H, COLOUR_WHITE);
-  print_text(STRING(INFOBOX_TITLE_COINS), 1, COINS_OFFSET_X, TITLE_POS_Y,
-             COLOUR_WHITE, COLOUR_BLACK);
-  print_text(STRING(INFOBOX_TITLE_TIME), 1, TIME_TITLE_OFFSET_X, TITLE_POS_Y,
-             COLOUR_WHITE, COLOUR_BLACK);
-}
-
 void render_infobox(void) {
-  s_render_infobox_header();
+  fill_rect(0, BOX_Y, SCREEN_W, BOX_H, COLOUR_BLACK);
+  fill_rect(0, BOX_Y, SCREEN_W, 1, HUD_LINE_COLOUR);
+  draw_icon(LEFT_X, ICON_Y, s_coin_icon, COLOUR_GOLD, 1);
+
+  if (s_infobox_time == 0) /* Endless has no bars: say what the right one is */
+    print_text(STRING(INFOBOX_TITLE_BEST), 1,
+               RIGHT_END + 2 - STR_INFOBOX_TITLE_BEST_LEN * (FONT_WIDTH + 2),
+               BAR_Y - 1, COLOUR_SILVER, COLOUR_BLACK);
 
   s_should_render_infobox = true;
   s_try_render_infobox_data();
@@ -141,8 +162,7 @@ void penalise_infobox(cfg_u8 seconds) {
   } else if (s_infobox_coins_count > 0) {
     s_infobox_coins_count--;
     /* clear the old digits, as the number may get shorter */
-    fill_rect(COINS_OFFSET_X, VALUE_POS_Y, 3 * FONTx2_BASE, FONT_HEIGHT * 2,
-              COLOUR_BLACK);
+    fill_rect(COINS_X, VALUE_Y, 3 * PITCH, FONT_HEIGHT * 2, COLOUR_BLACK);
   }
 
   s_should_render_infobox = true;
@@ -184,8 +204,6 @@ void add_infobox_time(cfg_u8 seconds) {
 
 void inc_infobox_coins() {
   s_infobox_coins_count++;
-  DBG_DEBUG("Infobox coins incremented to %d/%d", s_infobox_coins_count,
-            s_infobox_coins_target);
 
   s_should_render_infobox = true;
 }

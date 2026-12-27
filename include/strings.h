@@ -82,17 +82,11 @@
 #define STR_INFOBOX_COINS_SEPARATOR  "/"          // Separator between current coins and target coins (e.g., "1/5")
 #define STR_INFOBOX_COINS_SEPARATOR_LEN LEN(STR_INFOBOX_COINS_SEPARATOR) // Length of the coins separator string
 
-#define STR_INFOBOX_TITLE_COINS   "Coins"      // Title text for the coins section of the infobox
-#define STR_INFOBOX_TITLE_COINS_LEN LEN(STR_INFOBOX_TITLE_COINS) // Length of the coins title text
-
-#define STR_INFOBOX_TITLE_TIME    "Time"       // Title text for the time section of the infobox
-#define STR_INFOBOX_TITLE_TIME_LEN LEN(STR_INFOBOX_TITLE_TIME)  // Length of the time title text
+#define STR_INFOBOX_TITLE_BEST    "Best"       // Label over the best score, in Endless
+#define STR_INFOBOX_TITLE_BEST_LEN LEN(STR_INFOBOX_TITLE_BEST) // Length of the best score label
 
 #define STR_INFOBOX_TIME_SUFFIX_S "s"          // Suffix character for seconds in the time display
 #define STR_INFOBOX_TIME_SUFFIX_S_LEN LEN(STR_INFOBOX_TIME_SUFFIX_S) // Length of the seconds suffix
-
-#define STR_INFOBOX_TIME_INF      "Inf"        // Text shown when time is infinite
-#define STR_INFOBOX_TIME_INF_LEN  LEN(STR_INFOBOX_TIME_INF)    // Length of the infinite time text
 
 // ===== Pause menu =====
 

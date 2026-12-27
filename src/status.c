@@ -19,7 +19,7 @@
 /* message strip: the inside of the infobox */
 #define STRIP_X 0
 #define STRIP_Y 128
-#define STRIP_W 127
+#define STRIP_W 128
 #define STRIP_H 32
 #define MESSAGE_SCALE 2
 #define MESSAGE_Y 137

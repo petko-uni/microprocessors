@@ -73,7 +73,7 @@
  * Medium half (rounded down) and Endless works up to this many. Each one
  * costs a little RAM.
  */
-#define MAX_ENEMIES 5
+#define MAX_ENEMIES 9
 
 /*
  * How many of MAX_ENEMIES are ambushers (red outline), which aim ahead of
@@ -454,6 +454,10 @@
 #define BOOTS_COLOUR 0x3433
 #define LURE_COLOUR 0x1ff8
 #define CHEST_COLOUR 0x1b2c
+
+/* info box under the room */
+#define HUD_LINE_COLOUR 0x55ad  /* the line along its top: light grey */
+#define HUD_EMPTY_COLOUR RGB16(48, 48, 64) /* the unfilled part of a bar */
 
 #define COIN_SHINE 0xffff /* glint on the coin */
 #define STAR_DIM_COLOUR 0x1084
