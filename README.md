@@ -10,6 +10,7 @@ Explore a maze of rooms, collect coins, find the key, take the stairs to the nex
 - Procedurally generated floors with a minimap
 - Enemies that path through the maze to find you
 - Seven pickups, three lives and coin streaks
+- Treasure, shrine, spike trap and web rooms
 - Music for each mode with a simulated drum beat, plus sound effects
 - Endless high score saved to flash
 

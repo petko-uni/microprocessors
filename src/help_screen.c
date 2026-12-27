@@ -10,13 +10,14 @@
 #include <items.h>
 #include <rooms.h>
 #include <game_config.h>
+#include <room_types.h>
 
 #define ICON_X 6
 #define TEXT_X 20
 #define TITLE_X 26
-#define TITLE_Y 4
-#define FIRST_ROW_Y 22
-#define ROW_PITCH 13
+#define TITLE_Y 3
+#define FIRST_ROW_Y 14
+#define ROW_PITCH 10
 #define PROMPT_X 26
 #define PROMPT_Y 148
 
@@ -46,6 +47,14 @@ void draw_help_screen(void) {
   for (uint8_t i = 0; i < ITEM_NONE; i++, y += ROW_PITCH) {
     draw_item_icon((item_t)i, ICON_X, y, 1);
     s_text(items[i], TEXT_X, y, COLOUR_WHITE);
+  }
+
+  static const char *const rooms[ROOM_NORMAL] = {"Coin hoard", "Heals a life",
+                                                 "Time it right",
+                                                 "Slows you"};
+  for (uint8_t i = 0; i < ROOM_NORMAL; i++, y += ROW_PITCH) {
+    draw_room_type_icon((room_type_t)i, ICON_X, y);
+    s_text(rooms[i], TEXT_X, y, COLOUR_WHITE);
   }
 
   s_text("Press enter", PROMPT_X, PROMPT_Y, COLOUR_SILVER);

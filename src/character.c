@@ -13,6 +13,7 @@
 #include <images_data.h>
 #include <io.h>
 #include <items.h>
+#include <room_types.h>
 #include <rooms.h>
 #include <util.h>
 
@@ -71,7 +72,7 @@ void step_character(const input_status *const input) {
 
   uint32_t now = nucleo_f031k6_millis;
 
-  if (now - last_move_ms < item_move_interval(PLAYER_MOVE_MS))
+  if (now - last_move_ms < room_move_interval(item_move_interval(PLAYER_MOVE_MS)))
     return;
 
   last_move_ms = now; /* no burst of catch-up steps after a pause */

@@ -23,6 +23,7 @@
 #include <infobox.h>
 #include <items.h>
 #include <rand.h>
+#include <room_types.h>
 #include <rooms.h>
 #include <scenes.h>
 #include <status.h>
@@ -60,10 +61,6 @@
 #define MAP_Y MAP_PAD
 
 /* the exit and key sit in the middle of their rooms */
-#define CENTRE_X 52
-#define CENTRE_Y 56
-#define CENTRE_SIZE 16
-#define CENTRE_SCALE 2
 #define KEY_HUD_X 97 /* bottom right wall */
 #define KEY_HUD_Y 97
 #define BANNER_X 23
@@ -154,7 +151,8 @@ uint8_t random_room(void) {
 
 bool room_is_taken(uint8_t room) {
   return (s_coins[ROOM_ROW(room)] & BIT(ROOM_COL(room))) ||
-         room == s_exit_room || (room == s_key_room && !s_has_key);
+         room == s_exit_room || (room == s_key_room && !s_has_key) ||
+         get_room_type(room) != ROOM_NORMAL;
 }
 
 bool is_dead_end(uint8_t room) {
@@ -233,6 +231,7 @@ static void s_generate_floor(void) {
 
   /* the exit is far away; the key is elsewhere, in a dead end if possible */
   s_has_key = false;
+  clear_room_types();
   s_exit_room = pick_far_room();
   s_key_room = s_exit_room;
   for (uint8_t i = 0; i < KEY_TRIES || s_key_room == s_exit_room; i++) {
@@ -244,6 +243,8 @@ static void s_generate_floor(void) {
     if (is_dead_end(room))
       break;
   }
+
+  place_room_types();
 
   bool any_coin = false;
   for (uint8_t y = 0; y < MAP_SIZE; y++) {
@@ -308,7 +309,9 @@ void redraw_minimap(void) {
                !s_has_key)
         colour = MAP_KEY;
       else if (s_visited[y] & BIT(x))
-        colour = s_coins[y] & BIT(x) ? MAP_COIN : MAP_VISITED;
+        colour = s_coins[y] & BIT(x)
+                     ? MAP_COIN
+                     : room_type_map_colour(ROOM_ID(x, y), MAP_VISITED);
 
       fill_rect(MAP_X + x * MAP_PITCH, MAP_Y + y * MAP_PITCH, MAP_CELL,
                 MAP_CELL, colour);
@@ -339,6 +342,7 @@ void render_current_room(void) {
   fill_rect(0, ROOM_PIXELS, SCREEN_W, SCREEN_W - ROOM_PIXELS, COLOUR_BLACK);
 
   redraw_coin();
+  paint_room_floor();
 
   uint8_t digits = digit_count(s_floor);
   fill_rect(0, 0, CHARS(digits) + 2 * digits - 1, FONT_HEIGHT * 2,
@@ -430,6 +434,7 @@ static void s_take_exit(uint8_t side) {
 
   s_visited[s_y] |= BIT(s_x);
 
+  enter_room_type();
   s_wipe(side);
   render_current_room();
   player->oldx = player->x, player->oldy = player->y;
@@ -443,6 +448,7 @@ void redraw_coin(void) {
   if (s_has_coin())
     draw_coin(COIN_X, COIN_Y);
   draw_room_item();
+  draw_room_feature();
 
   uint8_t here = get_player_room();
   if (here == s_key_room && !s_has_key)
@@ -491,6 +497,7 @@ void animate_room(void) {
   }
 
   step_items();
+  step_room_type();
   step_status();
   step_torches();
 }

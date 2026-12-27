@@ -7,7 +7,7 @@
  * milliseconds, _S is seconds, _PERCENT is 0 to 100. Settings with a hard
  * limit are checked when compiling, so a bad value fails the build.
  *
- * Contents: 1 modes, 2 enemies, 3 maze, 4 player, 5 items, 6 lives and
+ * Contents: 1 modes, 2 enemies, 3 maze and special rooms, 4 player, 5 items, 6 lives and
  * streaks, 7 audio, 8 animation and feedback, 9 input, 10 colours.
  *
  * Not here: screen layout positions, sprite art (images_data.h), music notes
@@ -72,7 +72,7 @@
  * Medium half (rounded down) and Endless works up to this many. Each one
  * costs a little RAM.
  */
-#define MAX_ENEMIES 9
+#define MAX_ENEMIES 5
 
 /*
  * How many of MAX_ENEMIES are ambushers (red outline), which aim ahead of
@@ -81,7 +81,7 @@
  * only meet one once 4 are alive, so Easy and Medium never see them.
  * 0 to MAX_ENEMIES.
  */
-#define NUM_AMBUSHERS 5
+#define NUM_AMBUSHERS 2
 
 /*
  * Settings for each difficulty:
@@ -190,6 +190,35 @@
  */
 #define WIPE_STEP 8
 #define WIPE_DELAY_MS 8
+
+/*
+ * Special rooms per floor. 0 turns a type off. Together they must leave room
+ * for you, the key, the exit and one coin (MAP_SIZE * MAP_SIZE - 4).
+ *   TREASURE  a pile of coins, usually in a dead end
+ *   SHRINE    gives back a lost life, usually in a dead end
+ *   SPIKE     spikes in the middle rise and fall; being on them when they
+ *             rise counts as a hit
+ *   WEB       you walk slower across the middle
+ */
+#define TREASURE_ROOMS 1
+#define SHRINE_ROOMS 1
+#define SPIKE_ROOMS 2
+#define WEB_ROOMS 2
+
+#define ROOM_PLACE_TRIES 12 /* attempts at finding the right kind of spot */
+#define TREASURE_COINS 3    /* 1 to 99 */
+
+/*
+ * One spike cycle: down (safe), tips showing (still safe), then up. Crossing
+ * takes about 40 * PLAYER_MOVE_MS, so DOWN + WARNING must be longer than that.
+ * The three together must be under 65000.
+ */
+#define SPIKE_DOWN_MS 1500u
+#define SPIKE_WARNING_MS 500u
+#define SPIKE_UP_MS 900u
+
+/* Eighths added to your time per pixel on a web: 8 is half speed */
+#define WEB_SLOW_EIGHTHS 8
 
 /* =========================================================================
  * 4. Player
@@ -404,6 +433,8 @@
 #define MAP_HERE 0xe007 /* you: bright green */
 #define MAP_KEY COLOUR_WHITE
 #define MAP_EXIT 0x1ff8 /* magenta */
+#define MAP_SHRINE COLOUR_PINK
+#define SHRINE_COLOUR COLOUR_PINK
 
 #define LOCKED_COLOUR COLOUR_SILVER /* exit before you have the key */
 
@@ -471,6 +502,18 @@ _Static_assert(MAP_SIZE >= 2 && MAP_SIZE <= 8, "MAP_SIZE must be 2 to 8");
 _Static_assert(SPAWN_DISTANCE <= 2 * (MAP_SIZE / 2),
                "SPAWN_DISTANCE is too big for MAP_SIZE: the game would hang");
 _Static_assert(128 % WIPE_STEP == 0, "WIPE_STEP must divide into 128");
+_Static_assert(TREASURE_ROOMS + SHRINE_ROOMS + SPIKE_ROOMS + WEB_ROOMS <=
+                   MAP_SIZE * MAP_SIZE - 4,
+               "too many special rooms for MAP_SIZE: the game would hang");
+_Static_assert(TREASURE_ROOMS + SHRINE_ROOMS + SPIKE_ROOMS + WEB_ROOMS > 0,
+               "keep at least one special room");
+_Static_assert(TREASURE_COINS >= 1 && TREASURE_COINS <= 99,
+               "TREASURE_COINS must be 1 to 99");
+_Static_assert(SPIKE_DOWN_MS + SPIKE_WARNING_MS + SPIKE_UP_MS < 65000,
+               "the spike cycle is too long");
+_Static_assert((PLAYER_MOVE_MS * (8 + SLOW_EXTRA_EIGHTHS) *
+                (8 + WEB_SLOW_EIGHTHS)) / 64 <= 255,
+               "slowed on a web, the player would be too slow");
 _Static_assert(ENTRY_GAP >= 1, "ENTRY_GAP must be at least 1");
 _Static_assert((PLAYER_MOVE_MS * (8 + SLOW_EXTRA_EIGHTHS)) / 8 <= 255 &&
                    (PLAYER_MOVE_MS * BOOTS_INTERVAL_EIGHTHS) / 8 <= 255,

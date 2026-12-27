@@ -20,6 +20,12 @@
 #define SIDE_COUNT 4
 #define OPPOSITE(side) (SIDE_COUNT - 1 - (side))
 
+/* where the key, exit and other features sit */
+#define CENTRE_X 52
+#define CENTRE_Y 56
+#define CENTRE_SIZE 16
+#define CENTRE_SCALE 2
+
 /* A room id is (row << 3) | column */
 uint8_t get_player_room(void);
 uint8_t pick_far_room(void); /* a random room well away from the player */
@@ -33,7 +39,7 @@ uint8_t next_room_towards(uint8_t from, uint8_t to, uint8_t *side);
 uint8_t get_floor(void);
 uint8_t random_room(void);
 bool is_dead_end(uint8_t room);   /* only one way in */
-bool room_is_taken(uint8_t room); /* has a coin, the key or the exit */
+bool room_is_taken(uint8_t room); /* holds something: coin, key, exit... */
 void reveal_map(void);
 bool has_key(void);
 void draw_objective_icon(uint8_t x, uint8_t y,

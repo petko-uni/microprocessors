@@ -307,12 +307,8 @@ static void s_move(enemy_t *e, const character *player) {
   }
 }
 
-static void s_hit_player(enemy_t *e) {
-  e->active = false;
-  e->next_ms = nucleo_f031k6_millis + s_level()->respawn_ms;
-
+void hurt_player(void) {
   if (use_shield()) {
-    s_erase(e);
     redraw_coin();
     render_character();
     render_enemies();
@@ -324,7 +320,6 @@ static void s_hit_player(enemy_t *e) {
 
   s_hit_ms = nucleo_f031k6_millis;
   s_flashing = true;
-  s_erase(e);
   remove_coin(); /* the room's coin is lost */
   redraw_coin();
   render_character();
@@ -334,6 +329,25 @@ static void s_hit_player(enemy_t *e) {
   lose_life();
   show_message("Ouch!", COLOUR_RED);
   play_sound_effect(HIT_SOUND_NOTE, HIT_SOUND_MS);
+}
+
+bool enemy_covers(uint8_t x, uint8_t y, uint8_t w, uint8_t h) {
+  for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
+    const enemy_t *e = &s_enemies[i];
+    if (e->active && e->on_screen && e->visible &&
+        rect_intersects_rect(e->body.x, e->body.y, ENEMY_W, ENEMY_H, x, y, w,
+                             h))
+      return true;
+  }
+
+  return false;
+}
+
+static void s_hit_player(enemy_t *e) {
+  e->active = false;
+  e->next_ms = nucleo_f031k6_millis + s_level()->respawn_ms;
+  s_erase(e);
+  hurt_player();
 }
 
 /* Bring an enemy into the player's room, blinking until it is ready */

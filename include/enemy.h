@@ -21,6 +21,8 @@ uint8_t get_enemy_level(void); /* ENEMY_EASY to ENEMY_HARD, even in Endless */
 void reset_enemies(void);      /* new game or floor: they respawn later */
 void enter_room_enemies(void); /* call after the player changes room */
 void render_enemies(void);
+void hurt_player(void); /* a hit: a shield blocks it, else it costs a life */
+bool enemy_covers(uint8_t x, uint8_t y, uint8_t w, uint8_t h);
 void step_enemies(void);
 void step_hit_effect(void); /* call every loop */
 bool enemy_in_room(uint8_t room);

@@ -86,6 +86,17 @@ Three per floor (two at Hard level), placed in dead ends where possible. Walking
 - The exit is placed at least three rooms from the player, and the key in a dead end where possible.
 - The minimap shows your position, visited rooms, coins, items, enemies, the key and the exit.
 
+### Special rooms (`room_types.c`)
+
+| Room | Per floor | Effect |
+|---|---|---|
+| Treasure | 1 | Three coins at once |
+| Shrine | 1 | Restores a lost life, and waits if you are at full health |
+| Spikes | 2 | Spikes in the middle rise every few seconds and count as a hit |
+| Web | 2 | Half speed across the middle |
+
+Treasure rooms and shrines prefer dead ends and show on the minimap once visited. Enemies ignore spikes and webs.
+
 ### Enemies (`enemy.c`)
 
 - Persistent hunters that spawn in a distant room and use a breadth-first search to reach the player.
@@ -151,7 +162,6 @@ Three per floor (two at Hard level), placed in dead ends where possible. Walking
 ## Possible Future Work
 
 - Best times for each timed mode
-- More room types, such as treasure rooms and traps
 - DMA display updates
 - Interrupt-driven audio for steadier drums
 

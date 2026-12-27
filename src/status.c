@@ -77,6 +77,15 @@ void lose_life(void) {
   draw_lives();
 }
 
+bool gain_life(void) {
+  if (s_lives >= MAX_LIVES)
+    return false;
+
+  s_lives++;
+  draw_lives();
+  return true;
+}
+
 void show_message(const char *text, uint16_t colour) {
   uint8_t len = strlen(text);
 
@@ -102,10 +111,8 @@ void streak_coin(void) {
 
   if (get_enemy_difficulty() == ENEMY_ENDLESS) {
     /* no timer to add to, so a long streak restores a life */
-    if (s_streak >= STREAK_FOR_LIFE && s_lives < MAX_LIVES) {
+    if (s_streak >= STREAK_FOR_LIFE && gain_life()) {
       s_streak = 0;
-      s_lives++;
-      draw_lives();
       show_message("+1 Life!", COLOUR_RED);
     } else if (s_streak > 1)
       show_message("Streak!", COLOUR_GOLD);
