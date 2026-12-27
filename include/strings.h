@@ -102,11 +102,19 @@
 #define STR_PAUSE_OPTION_RESUME    "Resume"    // Pause menu option: resume the game
 #define STR_PAUSE_OPTION_RESUME_LEN LEN(STR_PAUSE_OPTION_RESUME) // Length of the "Resume" option label
 
+#define STR_PAUSE_OPTION_MAP       "View map" // Pause menu option: show the full map, once found
+#define STR_PAUSE_OPTION_MAP_LEN   LEN(STR_PAUSE_OPTION_MAP) // Length of the "View map" option label
+
 #define STR_PAUSE_OPTION_RESTART   "Restart"  // Pause menu option: restart the current run
 #define STR_PAUSE_OPTION_RESTART_LEN LEN(STR_PAUSE_OPTION_RESTART) // Length of the "Restart" option label
 
 #define STR_PAUSE_OPTION_HOME_MENU "Home Menu" // Pause menu option: return to the home menu
 #define STR_PAUSE_OPTION_HOME_MENU_LEN LEN(STR_PAUSE_OPTION_HOME_MENU) // Length of the "Home Menu" option label
+
+// ===== Full map =====
+
+#define STR_MAP_CLOSE     "Enter:back"        // Shown under the full map
+#define STR_MAP_CLOSE_LEN LEN(STR_MAP_CLOSE) // Length of the full map prompt
 
 // ===== Status menu (game_menu.c) =====
 

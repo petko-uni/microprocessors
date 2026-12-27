@@ -145,6 +145,11 @@ void reset_enemies(void) {
   }
 }
 
+void resume_enemies(uint32_t paused_ms) {
+  for (uint8_t i = 0; i < MAX_ENEMIES; i++)
+    s_enemies[i].next_ms += paused_ms;
+}
+
 bool enemy_in_room(uint8_t room) {
   for (uint8_t i = 0; i < MAX_ENEMIES; i++)
     if (s_enemies[i].active && s_enemies[i].room == room)

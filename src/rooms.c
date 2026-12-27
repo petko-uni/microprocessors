@@ -60,6 +60,16 @@
 #define MAP_X (ROOM_PIXELS - MAP_PANEL - 1 + MAP_PAD)
 #define MAP_Y MAP_PAD
 
+/* full screen map: a square per room, with hallways between them */
+#define VIEW_CELL (SCREEN_W / MAP_SIZE)
+#define VIEW_OFFSET ((SCREEN_W - VIEW_CELL * MAP_SIZE) / 2)
+#define VIEW_MARGIN (VIEW_CELL / 5)
+#define VIEW_ROOM (VIEW_CELL - 2 * VIEW_MARGIN)
+#define VIEW_HALL (VIEW_CELL / 4)
+#define VIEW_HALL_INSET ((VIEW_ROOM - VIEW_HALL) / 2)
+#define VIEW_COIN_R 3
+#define ICON_PIXELS 8
+
 /* the exit and key sit in the middle of their rooms */
 #define KEY_HUD_X 97 /* bottom right wall */
 #define KEY_HUD_Y 97
@@ -101,7 +111,12 @@ static uint8_t s_floor = 1;
 static uint8_t s_coin_chance = 0;
 static uint8_t s_exit_room, s_key_room;
 static bool s_has_key = false;
+static bool s_has_map = false, s_map_wanted = false; /* this floor's */
 
+static const uint8_t s_player_icon[] = {0x18, 0x3c, 0x18, 0x7e,
+                                        0xbd, 0x3c, 0x24, 0x66};
+static const uint8_t s_enemy_icon[] = {0x3c, 0x7e, 0xff, 0xff,
+                                       0xff, 0xff, 0xff, 0xaa};
 static const uint8_t s_key_icon[] = {0x38, 0x44, 0x44, 0x38,
                                      0x10, 0x18, 0x10, 0x18};
 static const uint8_t s_locked_icon[] = {0xff, 0xa5, 0xa5, 0xff,
@@ -168,6 +183,16 @@ bool is_dead_end(uint8_t room) {
 void reveal_map(void) {
   for (uint8_t y = 0; y < MAP_SIZE; y++)
     s_visited[y] = (uint8_t)((1u << MAP_SIZE) - 1);
+
+  s_has_map = s_map_wanted = true;
+}
+
+bool has_map(void) { return s_has_map; }
+
+bool take_map_request(void) {
+  bool wanted = s_map_wanted;
+  s_map_wanted = false;
+  return wanted;
 }
 
 /* breadth first search outwards from the target until it touches `from` */
@@ -230,7 +255,7 @@ static void s_generate_floor(void) {
   }
 
   /* the exit is far away; the key is elsewhere, in a dead end if possible */
-  s_has_key = false;
+  s_has_key = s_has_map = s_map_wanted = false;
   clear_room_types();
   s_exit_room = pick_far_room();
   s_key_room = s_exit_room;
@@ -317,6 +342,55 @@ void redraw_minimap(void) {
                 MAP_CELL, colour);
     }
   }
+}
+
+static void s_draw_view_room(uint8_t x, uint8_t y) {
+  uint8_t left = VIEW_OFFSET + x * VIEW_CELL + VIEW_MARGIN;
+  uint8_t top = VIEW_OFFSET + y * VIEW_CELL + VIEW_MARGIN;
+  uint8_t icon_x = left + (VIEW_ROOM - ICON_PIXELS) / 2;
+  uint8_t icon_y = top + (VIEW_ROOM - ICON_PIXELS) / 2;
+  uint8_t room = ROOM_ID(x, y);
+  bool here = x == s_x && y == s_y;
+
+  if (here) /* a white outline: you are here */
+    fill_rect(left - 1, top - 1, VIEW_ROOM + 2, VIEW_ROOM + 2, COLOUR_WHITE);
+  fill_rect(left, top, VIEW_ROOM, VIEW_ROOM, MAP_VISITED);
+
+  /* hallways to the west and north; the neighbours draw the other two */
+  if (s_open_west[y] & BIT(x))
+    fill_rect(left - 2 * VIEW_MARGIN, top + VIEW_HALL_INSET, 2 * VIEW_MARGIN,
+              VIEW_HALL, MAP_VISITED);
+  if (s_open_north[y] & BIT(x))
+    fill_rect(left + VIEW_HALL_INSET, top - 2 * VIEW_MARGIN, VIEW_HALL,
+              2 * VIEW_MARGIN, MAP_VISITED);
+
+  /* one icon per room, the most urgent first */
+  if (here)
+    draw_icon(icon_x, icon_y, s_player_icon, COLOUR_WHITE, 1);
+  else if (enemy_in_room(room)) {
+    draw_icon(icon_x, icon_y, s_enemy_icon, COLOUR_BLACK, 1);
+    fill_rect(icon_x + 2, icon_y + 2, 1, 2, COLOUR_RED); /* eyes */
+    fill_rect(icon_x + 5, icon_y + 2, 1, 2, COLOUR_RED);
+  } else if (item_in_room(room) != ITEM_NONE)
+    draw_item_icon(item_in_room(room), icon_x, icon_y, 1);
+  else if (room == s_key_room && !s_has_key)
+    draw_objective_icon(icon_x, icon_y, false);
+  else if (room == s_exit_room)
+    draw_icon(icon_x, icon_y, s_has_key ? s_stairs_icon : s_locked_icon,
+              s_has_key ? COLOUR_LIME : LOCKED_COLOUR, 1);
+  else if (s_coins[y] & BIT(x))
+    fill_circle(icon_x + ICON_PIXELS / 2, icon_y + ICON_PIXELS / 2,
+                VIEW_COIN_R, MAP_COIN);
+  else
+    draw_room_type_icon(get_room_type(room), icon_x, icon_y);
+}
+
+void draw_full_map(void) {
+  fill_rect(0, 0, SCREEN_W, SCREEN_W, COLOUR_BLACK);
+
+  for (uint8_t y = 0; y < MAP_SIZE; y++)
+    for (uint8_t x = 0; x < MAP_SIZE; x++)
+      s_draw_view_room(x, y);
 }
 
 void render_current_room(void) {

@@ -20,7 +20,8 @@ void init_nucleo_f031k6_systick(void)
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wmissing-prototypes" // Ignore missing prototypes for SysTick_Handler as it is defined by the CMSIS library
-void SysTick_Handler(void)
+/* used: stops link time optimisation dropping it */
+__attribute__((used)) void SysTick_Handler(void)
 {
     nucleo_f031k6_millis++;
 }

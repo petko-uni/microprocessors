@@ -126,6 +126,16 @@ PHRASE(chaos_e, {D5, S}, {D5, T}, {R, E}, {DS5_Eb5, H});
 TRACK(chaos_track, MUSIC_SHUFFLE, "K.HHS..K.SH.H", S, &chaos_a, &chaos_b,
       &chaos_c, &chaos_d, &chaos_e);
 
+/* ---- the full map: calm and curious, D major ---- */
+PHRASE(chart_a, {D4, E}, {A4, E}, {FS5_Gb5, E}, {A4, E}, {E5, E}, {A4, E},
+       {CS5_Db5, E}, {A4, E});
+PHRASE(chart_b, {G4, E}, {B4, E}, {FS5_Gb5, E}, {B4, E}, {E5, E}, {B4, E},
+       {D5, Q});
+PHRASE(chart_c, {FS5_Gb5, Q}, {E5, E}, {D5, E}, {B4, Q}, {CS5_Db5, Q},
+       {D5, H}, {R, Q});
+TRACK(chart_track, MUSIC_LOOP, "H...H...K...H...", E, &chart_a, &chart_b,
+      &chart_a, &chart_c);
+
 /* ---- results, played once ---- */
 PHRASE(victory_a, {C5, E}, {C5, E}, {C5, E}, {C5, 600}, {GS4_Ab4, 600},
        {AS4_Bb4, 600}, {C5, E}, {AS4_Bb4, E}, {C5, H});
@@ -140,6 +150,8 @@ TRACK(defeat_track, MUSIC_ONCE, 0, 0, &defeat_a, &defeat_b);
 const music_track *get_menu_music(void) { return &menu_track; }
 
 const music_track *get_mode_select_music(void) { return &select_track; }
+
+const music_track *get_map_music(void) { return &chart_track; }
 
 static music_theme_t s_theme = THEME_EASY;
 

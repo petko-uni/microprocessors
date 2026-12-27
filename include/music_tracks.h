@@ -39,6 +39,11 @@ void set_music_theme(music_theme_t theme);
 const music_track *get_game_music(void);
 
 /**
+ * Get the music for the full screen map
+ */
+const music_track *get_map_music(void);
+
+/**
  * Get the victory music track (plays once)
  */
 const music_track *get_victory_music(void);

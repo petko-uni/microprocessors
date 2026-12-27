@@ -26,6 +26,7 @@ bool enemy_covers(uint8_t x, uint8_t y, uint8_t w, uint8_t h);
 void step_enemies(void);
 void step_hit_effect(void); /* call every loop */
 bool enemy_in_room(uint8_t room);
+void resume_enemies(uint32_t paused_ms); /* a pause costs them no time */
 
 /* Draws one shadow figure; look_x and look_y (0 or 1) shift its eyes */
 void draw_shadow(uint8_t x, uint8_t y, bool ambusher, uint8_t look_x,

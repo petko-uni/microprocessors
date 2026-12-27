@@ -8,6 +8,7 @@ Explore a maze of rooms, collect coins, find the key, take the stairs to the nex
 
 - Five modes: Easy, Medium, Hard, Endless and Random
 - Procedurally generated floors with a minimap
+- A map item that opens the whole floor, hallways and all. It can be reopened from the pause menu until you take the stairs
 - Enemies that path through the maze to find you
 - Seven pickups, three lives and coin streaks
 - Treasure, shrine, spike trap and web rooms

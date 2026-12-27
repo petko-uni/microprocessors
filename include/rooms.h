@@ -40,7 +40,10 @@ uint8_t get_floor(void);
 uint8_t random_room(void);
 bool is_dead_end(uint8_t room);   /* only one way in */
 bool room_is_taken(uint8_t room); /* holds something: coin, key, exit... */
-void reveal_map(void);
+void reveal_map(void);    /* the map item */
+bool has_map(void);       /* found on this floor */
+bool take_map_request(void); /* true once, just after it is picked up */
+void draw_full_map(void); /* fills the game window */
 bool has_key(void);
 void draw_objective_icon(uint8_t x, uint8_t y,
                          bool exit_stairs); /* 8x8 key or stairs */

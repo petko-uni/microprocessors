@@ -12,6 +12,7 @@
 #include <end_screen.h>
 #include <enemy.h>
 #include <infobox.h>
+#include <nucleo_f031k6/clock.h>
 #include <rooms.h>
 #include <status.h>
 #include <strings.h>
@@ -28,7 +29,7 @@
 
 #define PAUSE_TITLE_Y 14
 #define PAUSE_LINE_Y 34
-#define PAUSE_OPTION_Y(i) (52 + (i) * 22)
+#define PAUSE_OPTION_Y(i) (52 + (i) * 19)
 #define PAUSE_BAR_X 8
 #define PAUSE_BAR_W 112
 #define PAUSE_BAR_H 16
@@ -42,23 +43,38 @@
 #define GAME_STATE_RUNNING 0x0
 #define GAME_STATE_PAUSED 0x1
 #define GAME_STATE_STATUS_SCREEN 0x2
+#define GAME_STATE_MAP 0x3
 
 #define PAUSE_OPTION_RESUME 0x0
-#define PAUSE_OPTION_RESTART 0x1
-#define PAUSE_OPTION_HOME_MENU 0x2
+#define PAUSE_OPTION_MAP 0x1 /* only listed once the map is found */
+#define PAUSE_OPTION_RESTART 0x2
+#define PAUSE_OPTION_HOME_MENU 0x3
 
 static const char *s_pause_options[] = {STR_PAUSE_OPTION_RESUME,
+                                        STR_PAUSE_OPTION_MAP,
                                         STR_PAUSE_OPTION_RESTART,
                                         STR_PAUSE_OPTION_HOME_MENU};
 static const uint8_t s_pause_option_sizes[] = {STR_PAUSE_OPTION_RESUME_LEN,
+                                               STR_PAUSE_OPTION_MAP_LEN,
                                                STR_PAUSE_OPTION_RESTART_LEN,
                                                STR_PAUSE_OPTION_HOME_MENU_LEN};
-static const uint16_t s_pause_option_colours[] = {COLOUR_LIME, COLOUR_YELLOW,
-                                                  COLOUR_RED};
+static const uint16_t s_pause_option_colours[] = {COLOUR_LIME, COLOUR_CYAN,
+                                                  COLOUR_YELLOW, COLOUR_RED};
 
 SCENE_GET_DEF(game);
 static uint8_t s_state = GAME_STATE_RUNNING;
-static uint8_t s_selected_option = 0;
+static uint8_t s_selected_option = 0; /* position in the list */
+static uint32_t s_stopped_ms = 0;     /* when play was interrupted */
+static bool s_map_from_pause = false;
+
+static uint8_t s_pause_count(void) {
+  return has_map() ? NUM_OPTIONS_PAUSE : NUM_OPTIONS_PAUSE - 1;
+}
+
+/* the option at a position, skipping the map until it is found */
+static uint8_t s_pause_option_at(uint8_t i) {
+  return !has_map() && i >= PAUSE_OPTION_MAP ? i + 1 : i;
+}
 
 static void s_reset_all_states(void) {
   init_character();
@@ -75,12 +91,13 @@ static void s_render_game_state(void) {
 
 static void s_draw_pause_option(uint8_t i) {
   bool selected = (i == s_selected_option);
-  uint16_t colour = s_pause_option_colours[i];
+  uint8_t option = s_pause_option_at(i);
+  uint16_t colour = s_pause_option_colours[option];
   uint16_t bg = selected ? colour : COLOUR_BLACK;
-  uint8_t len = s_pause_option_sizes[i];
+  uint8_t len = s_pause_option_sizes[option];
 
   fill_rect(PAUSE_BAR_X, PAUSE_OPTION_Y(i) - 1, PAUSE_BAR_W, PAUSE_BAR_H, bg);
-  print_text(s_pause_options[i], len, 2, CENTER_X(len, 2), PAUSE_OPTION_Y(i),
+  print_text(s_pause_options[option], len, 2, CENTER_X(len, 2), PAUSE_OPTION_Y(i),
              selected ? COLOUR_BLACK : colour, bg);
 }
 
@@ -99,10 +116,41 @@ static void SCENE_F(game, s_render_pause_menu)(void) {
   uint8_t len = has_key() ? 13 : 12;
   print_text(goal, len, 1, CENTER_X(len, 1), 40, COLOUR_SILVER, COLOUR_BLACK);
 
-  for (uint8_t i = 0; i < NUM_OPTIONS_PAUSE; i++)
+  for (uint8_t i = 0; i < s_pause_count(); i++)
     s_draw_pause_option(i);
 
   render_infobox(); /* current coins and time */
+}
+
+static void s_open_map(bool from_pause) {
+  s_map_from_pause = from_pause;
+  s_state = GAME_STATE_MAP;
+
+  play_music(get_map_music());
+  draw_full_map();
+  show_message(STR_MAP_CLOSE, COLOUR_SILVER);
+}
+
+static void s_resume_play(void) {
+  s_state = GAME_STATE_RUNNING;
+
+  resume_infobox();
+  resume_enemies(nucleo_f031k6_millis - s_stopped_ms);
+  clear_message();
+  s_render_game_state();
+  play_music(get_game_music());
+}
+
+static void s_close_map(void) {
+  play_sound_effect(SELECT_SOUND_NOTE, SELECT_SOUND_MS);
+
+  if (s_map_from_pause) {
+    stop_music();
+    s_state = GAME_STATE_PAUSED;
+    clear_message();
+    SCENE_F(game, s_render_pause_menu)();
+  } else
+    s_resume_play();
 }
 
 static void SCENE_F(game, on_change)(void) {
@@ -120,15 +168,14 @@ static void SCENE_F(game, on_change)(void) {
 static void SCENE_F(game, s_on_click_pause_menu)() {
   play_sound_effect(SELECT_SOUND_NOTE, SELECT_SOUND_MS);
 
-  switch (s_selected_option) {
+  switch (s_pause_option_at(s_selected_option)) {
   case PAUSE_OPTION_RESUME:
     DBG_INFO("Resuming game");
-    s_state = GAME_STATE_RUNNING;
+    s_resume_play();
 
-    resume_infobox();
-    s_render_game_state();
-    play_music(get_game_music());
-
+    break;
+  case PAUSE_OPTION_MAP:
+    s_open_map(true);
     break;
   case PAUSE_OPTION_RESTART:
     DBG_INFO("Restarting game");
@@ -159,6 +206,7 @@ static void SCENE_F(game, step)(const input_status *const input) {
       play_sound_effect(START_SOUND_NOTE, START_SOUND_MS);
 
       s_selected_option = 0;
+      s_stopped_ms = nucleo_f031k6_millis;
       s_state = GAME_STATE_PAUSED;
       SCENE_F(game, s_render_pause_menu)();
 
@@ -176,6 +224,11 @@ static void SCENE_F(game, step)(const input_status *const input) {
       step_enemies();
       animate_room();
       step_infobox();
+
+      if (take_map_request()) {
+        s_stopped_ms = nucleo_f031k6_millis;
+        s_open_map(false);
+      }
 
       break;
     default:
@@ -198,7 +251,7 @@ static void SCENE_F(game, step)(const input_status *const input) {
 
     uint8_t previous = s_selected_option;
 
-    if (step_options(input, NUM_OPTIONS_PAUSE, &s_selected_option)) {
+    if (step_options(input, s_pause_count(), &s_selected_option)) {
       s_draw_pause_option(previous);
       s_draw_pause_option(s_selected_option);
     }
@@ -208,6 +261,12 @@ static void SCENE_F(game, step)(const input_status *const input) {
 
     break;
   }
+
+  case GAME_STATE_MAP:
+    if (input->trigger & BUTTON_ENTER)
+      s_close_map();
+
+    break;
 
   case GAME_STATE_STATUS_SCREEN:
     step_end_screen();
