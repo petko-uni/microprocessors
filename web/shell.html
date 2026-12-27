@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Dungeon Crawler</title>
+  <style>
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      background: #000;
+      color: #ddd;
+      font: 15px/1.5 ui-monospace, Menlo, Consolas, monospace;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    /* the game is 128x160: keep that shape, as large as will fit */
+    canvas#canvas {
+      width: min(96vw, calc((100vh - 100px) * 0.8)) !important;
+      height: auto !important;
+      aspect-ratio: 4 / 5;
+      image-rendering: pixelated;
+      outline: none;
+    }
+
+    button {
+      font: inherit;
+      color: #ddd;
+      background: #1c1c1c;
+      cursor: pointer;
+      border: 1px solid #555;
+      border-radius: 4px;
+      padding: 4px 12px;
+    }
+
+    button:hover {
+      border-color: #ffd700;
+    }
+
+    #status {
+      min-height: 1.5em;
+    }
+
+    #controls {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #controls[hidden] {
+      display: none;
+    }
+
+    #start {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+      cursor: pointer;
+      color: #ffd700;
+      font-size: 18px;
+      background: #000;
+    }
+
+    #start[hidden] {
+      display: none;
+    }
+
+    #panel {
+      background: #111;
+      border: 2px solid #ffd700;
+      border-radius: 6px;
+      padding: 16px 22px;
+      max-width: 92vw;
+      max-height: 92vh;
+      overflow: auto;
+    }
+
+    table.fingers,
+    body.touch table.keys {
+      display: none;
+    }
+
+    body.touch table.fingers {
+      display: table;
+    }
+
+    h2 {
+      margin: 0 0 8px;
+      color: #ffd700;
+      font-size: 18px;
+    }
+
+    td {
+      padding: 2px 0;
+      vertical-align: top;
+    }
+
+    td:first-child {
+      color: #7ee;
+      padding-right: 18px;
+      white-space: nowrap;
+    }
+
+    p {
+      margin: 10px 0 0;
+      color: #999;
+    }
+
+    /* ---- touch screens: the game, with a pad and buttons around it ---- */
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+      overflow: hidden;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #dpad,
+    #god,
+    #back,
+    #ok {
+      display: none;
+    }
+
+    body.touch #god,
+    body.touch #back,
+    body.touch #ok {
+      display: inline-block;
+    }
+
+    body.touch {
+      display: grid;
+      gap: 8px;
+      height: 100vh;
+      height: 100dvh;
+      box-sizing: border-box;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      touch-action: none;
+      align-content: center;
+      justify-content: space-evenly;
+      justify-items: center;
+      align-items: center;
+      grid-template: "game game" auto "status status" auto
+        "pad actions" auto / auto auto;
+    }
+
+    body.touch canvas#canvas {
+      grid-area: game;
+      touch-action: none;
+      width: min(100vw, calc((100vh - 230px) * 0.8)) !important;
+      width: min(100vw, calc((100dvh - 230px) * 0.8)) !important;
+    }
+
+    body.touch #status {
+      grid-area: status;
+      min-height: 0;
+    }
+
+    body.touch #dpad {
+      display: block;
+      grid-area: pad;
+    }
+
+    body.touch #actions {
+      display: flex;
+      grid-area: actions;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    body.touch #actions div {
+      display: flex;
+      gap: 8px;
+    }
+
+    #dpad {
+      position: relative;
+      width: 160px;
+      height: 160px;
+      border-radius: 50%;
+      background: #161616;
+      border: 1px solid #555;
+      touch-action: none;
+    }
+
+    #dpad span {
+      position: absolute;
+      font-size: 26px;
+      color: #888;
+      pointer-events: none;
+    }
+
+    #dpad .up {
+      top: 8px;
+      left: 67px;
+    }
+
+    #dpad .down {
+      bottom: 8px;
+      left: 67px;
+    }
+
+    #dpad .left {
+      left: 14px;
+      top: 60px;
+    }
+
+    #dpad .right {
+      right: 14px;
+      top: 60px;
+    }
+
+    #dpad .on {
+      color: #ffd700;
+    }
+
+    #actions button {
+      touch-action: none;
+    }
+
+    #ok {
+      width: 92px;
+      height: 92px;
+      border-radius: 50%;
+      font-size: 16px;
+    }
+
+    #ok.on {
+      border-color: #ffd700;
+      color: #ffd700;
+    }
+
+    @media (orientation: landscape) {
+      body.touch {
+        grid-template: "pad game actions" auto
+          "pad status actions" auto / 1fr auto 1fr;
+      }
+
+      body.touch canvas#canvas {
+        width: min(calc(100vw - 380px), calc((100vh - 12px) * 0.8)) !important;
+        width: min(calc(100vw - 380px), calc((100dvh - 12px) * 0.8)) !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+  <div id="status">Loading...</div>
+  <div id="dpad" aria-label="Direction pad">
+    <span class="up">&#9650;</span><span class="down">&#9660;</span>
+    <span class="left">&#9664;</span><span class="right">&#9654;</span>
+  </div>
+  <div id="actions">
+    <button id="ok" type="button">OK<br>Pause</button>
+    <div>
+      <button id="god" type="button">God</button>
+      <button id="back" type="button">Back</button>
+    </div>
+    <button id="open" type="button">Controls (Ctrl)</button>
+  </div>
+
+  <!-- browsers stay silent until a click or a key press, so wait for one -->
+  <div id="start">Click or press any key to play</div>
+
+  <div id="controls" hidden>
+    <div id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
+      <h2 id="heading">Controls</h2>
+      <table class="keys">
+        <tr>
+          <td>Arrows / WASD</td>
+          <td>Move, or choose in a menu</td>
+        </tr>
+        <tr>
+          <td>Enter / Space</td>
+          <td>Select, or pause the game</td>
+        </tr>
+        <tr>
+          <td>Shift</td>
+          <td>God mode, while playing<br>(changes are saved; no high scores)</td>
+        </tr>
+        <tr>
+          <td>Ctrl</td>
+          <td>Show or hide this list</td>
+        </tr>
+      </table>
+      <table class="fingers">
+        <tr>
+          <td>Pad</td>
+          <td>Move, or choose in a menu<br>(slide between directions)</td>
+        </tr>
+        <tr>
+          <td>OK</td>
+          <td>Select, or pause the game</td>
+        </tr>
+        <tr>
+          <td>God</td>
+          <td>God mode, while playing<br>(changes are saved; no high scores)</td>
+        </tr>
+        <tr>
+          <td>Back</td>
+          <td>Up a level in God mode</td>
+        </tr>
+      </table>
+      <p>The game is paused.</p>
+      <p><button id="close" type="button">Close</button></p>
+    </div>
+  </div>
+
+  <script>
+    var status_ = document.getElementById('status');
+    var overlay = document.getElementById('controls');
+    var canvas = document.getElementById('canvas');
+    var Module = {
+      canvas: canvas,
+      paused: true, /* until the start screen is dismissed */
+      print: function (t) { console.log(t); },
+      printErr: function (t) { console.warn(t); },
+      setStatus: function (t) { if (t) status_.textContent = t; },
+      onRuntimeInitialized: function () { status_.textContent = ''; },
+      onAbort: function () { status_.textContent = 'The game stopped. Reload the page.'; }
+    };
+
+    var startScreen = document.getElementById('start');
+
+    /* only works from inside a click or key press */
+    function wakeSound() {
+      var audio = Module.SDL2 && Module.SDL2.audioContext;
+      if (audio && audio.state === 'suspended') audio.resume();
+    }
+
+    function start() {
+      startScreen.hidden = true;
+      Module.paused = false;
+      wakeSound();
+      canvas.focus();
+    }
+    startScreen.onclick = start;
+    /* phones differ on which of these may start sound */
+    ['pointerdown', 'pointerup', 'touchend', 'click'].forEach(function (name) {
+      window.addEventListener(name, wakeSound, true);
+    });
+
+    function show(open) {
+      overlay.hidden = !open;
+      Module.paused = open;
+      (open ? document.getElementById('close') : canvas).focus();
+    }
+    document.getElementById('open').onclick = function () { show(overlay.hidden); };
+    document.getElementById('close').onclick = function () { show(false); };
+
+    /* Added before the game's own listeners, so these see keys first.
+       Ctrl counts when tapped by itself: God mode uses Ctrl with other keys. */
+    var ctrlAlone = false;
+    window.addEventListener('keydown', function (e) {
+      if (!startScreen.hidden) {
+        /* these keys don't count as a press to the browser */
+        if (['Control', 'Shift', 'Alt', 'Meta', 'Escape', 'Tab'].indexOf(e.key) < 0)
+          start();
+        e.stopImmediatePropagation(); /* so it doesn't also choose "Play" */
+        return;
+      }
+      wakeSound();
+      if (e.key === 'Control') {
+        if (!e.repeat) ctrlAlone = true;
+      } else {
+        ctrlAlone = false;
+      }
+      if (!overlay.hidden) {
+        if (e.key === 'Escape') show(false);
+        e.stopImmediatePropagation(); /* the game gets nothing while paused */
+      }
+    }, true);
+    window.addEventListener('keyup', function (e) {
+      if (e.key === 'Control' && ctrlAlone) show(overlay.hidden);
+      ctrlAlone = false;
+    }, true);
+    window.addEventListener('blur', function () { ctrlAlone = false; });
+    window.addEventListener('mousedown', function () { ctrlAlone = false; }, true);
+
+    /* ---- touch controls: they press the same keys a keyboard would ---- */
+    function touchMode() {
+      document.body.classList.add('touch');
+      startScreen.textContent = 'Tap to play';
+      document.getElementById('open').textContent = 'Controls';
+    }
+    if (window.matchMedia('(pointer: coarse)').matches) touchMode();
+    window.addEventListener('touchstart', touchMode, { once: true, capture: true });
+
+    var codes = {
+      ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39,
+      Enter: 13, Shift: 16, Backspace: 8
+    };
+    var down = {};
+
+    function setKey(key, pressed) {
+      if (!!down[key] === pressed) return;
+      down[key] = pressed;
+      window.dispatchEvent(new KeyboardEvent(pressed ? 'keydown' : 'keyup', {
+        key: key, code: key === 'Shift' ? 'ShiftLeft' : key,
+        keyCode: codes[key], which: codes[key],
+        location: key === 'Shift' ? 1 : 0, bubbles: true, cancelable: true
+      }));
+    }
+
+    /* follows one finger from the press until it lifts */
+    function track(element, move, end) {
+      var finger = null;
+      element.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        finger = e.pointerId;
+        try { element.setPointerCapture(finger); } catch (err) { }
+        move(e);
+      });
+      element.addEventListener('pointermove', function (e) {
+        if (e.pointerId === finger) move(e);
+      });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (name) {
+        element.addEventListener(name, function (e) {
+          if (e.pointerId === finger) { finger = null; end(); }
+        });
+      });
+      element.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    }
+
+    var dpad = document.getElementById('dpad');
+    function steer(x, y) {
+      /* eight ways: an axis counts within 67.5 degrees of it */
+      var far = Math.hypot(x, y) > 16, slant = 0.414;
+      var want = {
+        ArrowUp: far && -y > Math.abs(x) * slant,
+        ArrowDown: far && y > Math.abs(x) * slant,
+        ArrowLeft: far && -x > Math.abs(y) * slant,
+        ArrowRight: far && x > Math.abs(y) * slant
+      };
+      for (var key in want) {
+        setKey(key, want[key]);
+        dpad.querySelector('.' + key.slice(5).toLowerCase())
+          .classList.toggle('on', want[key]);
+      }
+    }
+    track(dpad, function (e) {
+      var box = dpad.getBoundingClientRect();
+      steer(e.clientX - box.left - box.width / 2,
+        e.clientY - box.top - box.height / 2);
+    }, function () { steer(0, 0); });
+
+    [['ok', 'Enter'], ['god', 'Shift'], ['back', 'Backspace']].forEach(function (b) {
+      var button = document.getElementById(b[0]);
+      track(button, function () {
+        setKey(b[1], true);
+        button.classList.add('on');
+      }, function () {
+        setKey(b[1], false);
+        button.classList.remove('on');
+      });
+    });
+
+    /* switching apps mustn't leave the hero walking */
+    window.addEventListener('blur', function () {
+      for (var key in down) setKey(key, false);
+    });
+  </script>
+  {{{ SCRIPT }}}
+</body>
+
+</html>

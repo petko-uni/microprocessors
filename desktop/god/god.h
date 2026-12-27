@@ -18,6 +18,10 @@ bool god_used(void);  /* opened during this run */
 void god_new_run(void);
 void god_apply(void); /* copy changed settings into the game's tables */
 void god_load_overrides(void); /* read overrides.cfg, once, at startup */
+#ifdef __EMSCRIPTEN__
+void god_save_settings(void);  /* keep what has been changed, in the browser */
+bool god_settings_saved(void); /* whether anything has been */
+#endif
 const char *god_text(const char *text); /* fills in "{SETTING}" */
 size_t god_strlen(const char *text);
 void god_print_text(const char *text, size_t len, uint8_t scale, uint8_t x,
@@ -29,6 +33,7 @@ extern bool god_invincible, god_freeze_enemies, god_freeze_time;
 /* the wrappers of each game source */
 bool god_can_open(void);           /* playing, not in a menu */
 void god_redraw(uint32_t paused_ms);
+uint32_t desktop_ticks(void);      /* the game's clock (platform.c) */
 
 void god_new_floor(void);          /* rebuild this floor */
 void god_next_floor(void);

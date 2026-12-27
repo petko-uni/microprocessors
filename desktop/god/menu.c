@@ -7,6 +7,9 @@
  * changed through the functions the wrappers next to this file add.
  */
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 #include <ctype.h>
 #include <limits.h>
 #include <stdio.h>
@@ -699,7 +702,7 @@ void god_menu(SDL_Window *window, SDL_Renderer *renderer) {
   (void)window;
   SDL_RenderSetLogicalSize(renderer, CANVAS_W, CANVAS_H);
 
-  uint32_t opened = SDL_GetTicks();
+  uint32_t opened = desktop_ticks();
   bool open = true;
   s_used = true;
   s_open(PAGE_MAIN);
@@ -726,6 +729,6 @@ void god_menu(SDL_Window *window, SDL_Renderer *renderer) {
   SDL_DestroyTexture(texture);
   SDL_RenderSetLogicalSize(renderer, SCREEN_W, SCREEN_H);
 
-  nucleo_f031k6_millis = SDL_GetTicks();
+  nucleo_f031k6_millis = desktop_ticks();
   god_redraw(nucleo_f031k6_millis - opened);
 }

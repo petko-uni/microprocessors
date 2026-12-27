@@ -191,7 +191,97 @@ static void s_read_overrides(const char *path, bool must_exist) {
   fflush(stdout);
 }
 
+/* what "reset" goes back to */
+static void s_remember_start(void) {
+  memcpy(s_start, god_value, sizeof(s_start));
+  for (int table = 0; table < 4; table++)
+    for (int slot = 0; slot < ITEM_TABLE_SIZE; slot++)
+      s_start_tables[table][slot] = god_table_get(table, slot);
+}
+
+#ifdef __EMSCRIPTEN__
+/*
+ * Changes made in god mode are kept in the browser, written the same way as
+ * overrides.cfg, so the same code reads them back.
+ */
+#define SAVED_FILE "/saved.cfg"
+
+static bool s_saved = false;
+
+bool god_settings_saved(void) { return s_saved; }
+
+static const char *s_item_word(int table, int item) {
+  static const char *const names[] = {"SHIELD", "HOURGLASS", "FREEZE", "MAP",
+                                      "BOOTS",  "LURE",      "CHEST"};
+
+  if (table == 3 && item == ITEM_CHEST)
+    return "CHEST_SLOW";
+  if (item == ITEM_NONE)
+    return "CHEST_PENALTY";
+  return names[item];
+}
+
+void god_save_settings(void) {
+  FILE *file = fopen(SAVED_FILE, "w");
+  if (!file)
+    return;
+
+  for (int i = 0; i < GOD_COUNT; i++)
+    if (god_value[i] != s_start[i])
+      fprintf(file, "%s = %d\n", s_settings[i].name, god_value[i]);
+
+  for (int table = 0; table < 4; table++)
+    for (int slot = 0; slot < ITEM_TABLE_SIZE; slot++)
+      if (god_table_get(table, slot) != s_start_tables[table][slot]) {
+        fprintf(file, "%s =", s_table_names[table]);
+        for (int i = 0; i < ITEM_TABLE_SIZE; i++)
+          fprintf(file, " %s", s_item_word(table, god_table_get(table, i)));
+        fprintf(file, "\n");
+        break;
+      }
+
+  s_saved = ftell(file) > 0;
+  fclose(file);
+
+  EM_ASM({
+    try {
+      const text = FS.readFile('/saved.cfg', {encoding : 'utf8'});
+      if (text)
+        localStorage.setItem('dungeonCrawler.settings', text);
+      else
+        localStorage.removeItem('dungeonCrawler.settings');
+    } catch (e) { /* storage blocked: the changes last until reload */
+    }
+  });
+}
+
+static void s_load_saved_settings(void) {
+  s_saved = EM_ASM_INT({
+    try {
+      const text = localStorage.getItem('dungeonCrawler.settings');
+      if (text)
+        FS.writeFile('/saved.cfg', text);
+      return text ? 1 : 0;
+    } catch (e) {
+      return 0;
+    }
+  });
+
+  if (s_saved) {
+    s_read_overrides(SAVED_FILE, false);
+    god_apply();
+  }
+}
+#endif
+
 void god_load_overrides(void) {
+#ifdef __EMSCRIPTEN__
+  /* desktop/overrides.cfg is built into the page, if there was one */
+  s_read_overrides("/overrides.cfg", false);
+  god_apply();
+  s_remember_start();
+  s_load_saved_settings(); /* after, so "reset" still undoes these */
+#else
   const char *chosen = getenv("DUNGEON_CONFIG");
 
   if (chosen)
@@ -205,9 +295,6 @@ void god_load_overrides(void) {
   }
 
   god_apply();
-
-  memcpy(s_start, god_value, sizeof(s_start));
-  for (int table = 0; table < 4; table++)
-    for (int slot = 0; slot < ITEM_TABLE_SIZE; slot++)
-      s_start_tables[table][slot] = god_table_get(table, slot);
+  s_remember_start();
+#endif
 }

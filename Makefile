@@ -1,6 +1,19 @@
 TGT ?= release
 
-.PHONY: upload build desktop play
+.PHONY: upload build desktop play web web-serve web-compiledb web-clean
+
+# the web version (needs Emscripten), see web/README.md
+web:
+	$(MAKE) -C web
+
+web-serve: # then open http://localhost:8000
+	$(MAKE) -C web serve
+
+web-compiledb:
+	$(MAKE) -C web compiledb
+
+web-clean:
+	$(MAKE) -C web clean
 
 # the computer version (needs SDL2), see README.md
 desktop:

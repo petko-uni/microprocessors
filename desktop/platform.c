@@ -10,6 +10,9 @@
  *   input   - the keyboard
  *   timing  - SDL's millisecond clock
  *   storage - the high score goes in a small file
+ *
+ * The web version (web/) is this file built with Emscripten: storage is the
+ * browser's localStorage, and the page can pause the game.
  */
 
 /* the game has its own main(), so SDL must not replace it */
@@ -18,6 +21,9 @@
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 #include <display.h>
 #include <god.h>
@@ -51,6 +57,10 @@ static bool s_inverted = false;
 static uint32_t s_frequency = 0, s_phase = 0, s_audio_ms = 0;
 static uint8_t s_pressed = 0; /* key presses not yet read */
 static bool s_god_wanted = false;
+static uint32_t s_paused_ms = 0; /* time the game has spent paused by the page */
+
+/* the game's clock, which stands still while the page has it paused */
+uint32_t desktop_ticks(void) { return SDL_GetTicks() - s_paused_ms; }
 
 static void s_fail(const char *what) {
   fprintf(stderr, "%s: %s\n", what, SDL_GetError());
@@ -94,8 +104,10 @@ static void s_handle_events(void) {
     if (event.type == SDL_QUIT)
       s_quit();
     if (event.type == SDL_KEYDOWN && !event.key.repeat) {
+#ifndef __EMSCRIPTEN__ /* there's nothing to quit in a browser tab */
       if (event.key.keysym.scancode == SDL_SCANCODE_ESCAPE)
         s_quit();
+#endif
       if (event.key.keysym.scancode == SDL_SCANCODE_LSHIFT ||
           event.key.keysym.scancode == SDL_SCANCODE_RSHIFT)
         s_god_wanted = true;
@@ -186,9 +198,15 @@ void init_st7735s(void) {
   if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0)
     s_fail("Could not start video");
 
+#ifdef __EMSCRIPTEN__
+  Uint32 flags = 0; /* the page stretches the canvas itself */
+#else
+  Uint32 flags = SDL_WINDOW_RESIZABLE;
+#endif
+
   s_window = SDL_CreateWindow(
       "Dungeon Crawler", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-      SCREEN_W * WINDOW_SCALE, SCREEN_H * WINDOW_SCALE, SDL_WINDOW_RESIZABLE);
+      SCREEN_W * WINDOW_SCALE, SCREEN_H * WINDOW_SCALE, flags);
   if (!s_window)
     s_fail("Could not open a window");
 
@@ -261,12 +279,43 @@ void init_nucleo_f031k6_systick(void) {
   god_load_overrides();
 }
 
+#ifdef __EMSCRIPTEN__
+/* the page is showing the controls, or the tab is hidden */
+EM_JS(int, s_page_paused, (void), {
+  return Module.paused || document.hidden ? 1 : 0;
+});
+
+static void s_wait_while_paused(void) {
+  if (!s_page_paused())
+    return;
+
+  uint32_t since = SDL_GetTicks();
+  uint32_t note = s_frequency;
+  s_frequency = 0;
+  if (s_audio)
+    SDL_ClearQueuedAudio(s_audio);
+
+  while (s_page_paused()) {
+    SDL_PumpEvents();
+    SDL_Delay(30);
+  }
+
+  s_frequency = note;
+  s_audio_ms = SDL_GetTicks();
+  s_pressed = 0;
+  s_paused_ms += SDL_GetTicks() - since;
+}
+#endif
+
 /* the game calls this every loop, so it also updates the window and sound */
 void nucleo_f031k6_delay(uint32_t ms) {
   static uint32_t last_frame = 0;
-  uint32_t start = SDL_GetTicks();
+  uint32_t start = desktop_ticks();
 
   do {
+#ifdef __EMSCRIPTEN__
+    s_wait_while_paused();
+#endif
     s_handle_events();
     s_fill_audio();
 
@@ -276,7 +325,7 @@ void nucleo_f031k6_delay(uint32_t ms) {
     }
 
     SDL_Delay(1);
-    nucleo_f031k6_millis = SDL_GetTicks();
+    nucleo_f031k6_millis = desktop_ticks();
   } while (nucleo_f031k6_millis - start < ms);
 }
 
@@ -288,13 +337,16 @@ bool read_latest_input(input_status *status) {
   static uint8_t previous = 0;
 
   s_handle_events();
-  nucleo_f031k6_millis = SDL_GetTicks();
+  nucleo_f031k6_millis = desktop_ticks();
 
   if (s_god_wanted) {
     s_god_wanted = false;
     if (god_can_open()) {
       play_nucleo_f031k6_sound(0);
       god_menu(s_window, s_renderer);
+#ifdef __EMSCRIPTEN__
+      god_save_settings();
+#endif
       s_pressed = 0;
     }
   }
@@ -321,6 +373,33 @@ bool any_movement_input(const input_status *const status) {
 
 /* ------------------------------------------------------------- high score */
 
+#ifdef __EMSCRIPTEN__
+EM_JS(int, s_load_score, (void), {
+  try {
+    const score = parseInt(localStorage.getItem('dungeonCrawler.highscore'), 10);
+    return score > 0 && score <= 0xffff ? score : 0;
+  } catch (e) { /* storage blocked: no high score */
+    return 0;
+  }
+});
+
+EM_JS(void, s_store_score, (int score), {
+  try {
+    localStorage.setItem('dungeonCrawler.highscore', score);
+  } catch (e) {
+  }
+});
+
+uint16_t highscore_get(void) { return (uint16_t)s_load_score(); }
+
+void highscore_submit(uint16_t score) {
+  /* no cheated high scores, including from settings saved last time */
+  if (god_used() || god_settings_saved() || score <= highscore_get())
+    return;
+
+  s_store_score(score);
+}
+#else
 static const char *s_score_path(void) {
   static char path[1024];
 
@@ -356,6 +435,7 @@ void highscore_submit(uint16_t score) {
     fclose(file);
   }
 }
+#endif
 
 /* ------------------------------------------------- random seed and logging */
 
