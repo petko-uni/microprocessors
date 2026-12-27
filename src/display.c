@@ -5,13 +5,11 @@
  */
 
 #include <stdint.h>
-#include <stdlib.h>
 
 #include <stm32f031x6.h>
 
 #include <nucleo_f031k6/common.h>
 
-#include <debug.h>
 #include <display.h>
 #include <images_data.h>
 #include <st7735s.h>
@@ -114,11 +112,7 @@ void fill_circle(uint8_t x0, uint8_t y0, uint8_t radius, uint16_t colour) {
 }
 
 void init_display() {
-  DBG_INFO("Initializing display...");
-
   init_st7735s();
-
-  DBG_TRACE("Filling screen with black...");
 
   fill_rect(0, 0, SCREEN_W, SCREEN_H, COLOUR_BLACK);
 }

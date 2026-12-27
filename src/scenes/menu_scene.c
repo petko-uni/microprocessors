@@ -10,7 +10,6 @@
 
 #include <backdrop.h>
 #include <colours.h>
-#include <debug.h>
 #include <display.h>
 #include <enemy.h>
 #include <help_screen.h>
@@ -347,7 +346,6 @@ static void SCENE_F(menu, s_render)() {
 }
 
 static void SCENE_F(menu, on_change)() {
-  DBG_INFO("Menu scene activated");
   s_selected_option = 0;
 
   set_music_tempo_by_time(0); // Reset music tempo to the beginning of the track
@@ -357,7 +355,6 @@ static void SCENE_F(menu, on_change)() {
 }
 
 static void home_menu_on_click() {
-  DBG_INFO("Navigating to mode select");
   play_sound_effect(SELECT_SOUND_NOTE, SELECT_SOUND_MS);
 
   s_state = MENU_STATE_MODE_SELECT;
@@ -421,7 +418,6 @@ static void mode_select_on_click() {
   s_state = MENU_STATE_HOME_MENU;
 
   if (s_selected_option == MODE_SELECT_OPTION_RETURN) {
-    DBG_INFO("Returning to home menu");
     play_music(get_menu_music());
 
     s_selected_option = 0;

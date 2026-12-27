@@ -7,7 +7,6 @@
 #include "colours.h"
 #include <nucleo_f031k6/clock.h>
 
-#include <debug.h>
 #include <display.h>
 #include <font5x7.h>
 #include <highscore.h>
@@ -122,8 +121,6 @@ void render_infobox(void) {
 }
 
 void init_infobox() {
-  DBG_INFO("Initializing infobox - time: %d, target coins: %d", s_infobox_time,
-           s_infobox_coins_target);
   s_infobox_time_tick = s_infobox_time;
   s_infobox_coins_count = 0;
   s_elapsed_ms = 0;
@@ -174,7 +171,6 @@ void submit_endless_score(void) {
 }
 
 void set_infobox_coins(cfg_u8 coins) {
-  DBG_TRACE("Setting infobox coin target to %d", coins);
   s_infobox_coins_target = coins;
 
   s_should_render_infobox = true;
@@ -186,7 +182,6 @@ uint16_t get_infobox_coins(void)
 }
 
 void set_infobox_start_time(uint16_t time) {
-  DBG_TRACE("Setting infobox start time to %d seconds", time);
   s_infobox_time = time;
   s_infobox_time_tick = time;
 
@@ -213,12 +208,10 @@ uint8_t get_running_status(void) {
     return RUNNING_STATUS_RUN;
   if (s_infobox_time_tick != 0 &&
       s_infobox_coins_count >= s_infobox_coins_target) {
-    DBG_INFO("Game won! All coins collected with time remaining");
     return RUNNING_STATUS_WIN;
   }
   if (s_infobox_time_tick == 0 &&
       s_infobox_coins_count < s_infobox_coins_target) {
-    DBG_INFO("Game lost! Time expired before collecting all coins");
     return RUNNING_STATUS_LOSS;
   }
 

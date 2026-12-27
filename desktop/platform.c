@@ -25,7 +25,6 @@
 #include <io.h>
 #include <nucleo_f031k6/adc.h>
 #include <nucleo_f031k6/clock.h>
-#include <nucleo_f031k6/serial.h>
 #include <nucleo_f031k6/sound.h>
 #include <st7735s.h>
 
@@ -364,18 +363,6 @@ void init_nucleo_f031k6_adc(void) {}
 
 uint32_t read_nucleo_f031k6_adc(void) {
   return (uint32_t)SDL_GetPerformanceCounter();
-}
-
-void init_nucleo_f031k6_serial(void) {}
-
-size_t nucleo_f031k6_printf(const char *format, ...) {
-  va_list args;
-  va_start(args, format);
-  int length = vprintf(format, args);
-  va_end(args);
-  fflush(stdout);
-
-  return length < 0 ? 0 : (size_t)length;
 }
 
 #ifndef _WIN32

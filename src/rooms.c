@@ -6,7 +6,6 @@
 
 #include <nucleo_f031k6/clock.h>
 
-#include <debug.h>
 #include <music.h>
 #include <music_tracks.h>
 #include <notes.h>
@@ -472,7 +471,6 @@ void render_current_room(void) {
 }
 
 void set_coin_generation_chance(uint8_t percentage) {
-  DBG_TRACE("Setting coin generation chance to %d%%", percentage);
   s_coin_chance = percentage;
 }
 
@@ -672,7 +670,6 @@ void step_rooms(void) {
   if (s_has_coin() &&
       rect_intersects_circle(player->x, player->y, player->width,
                              player->height, COIN_X, COIN_Y, COIN_R)) {
-    DBG_INFO("Coin collected!");
     remove_coin();
     inc_infobox_coins();
     streak_coin();

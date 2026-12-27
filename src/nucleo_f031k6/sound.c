@@ -4,7 +4,6 @@
  * @auth: James Farrelly (C24402114)
  */
 
-#include <debug.h>
 #include <notes.h>
 #include <nucleo_f031k6/sound.h>
 #include <nucleo_f031k6/common.h>
@@ -17,8 +16,6 @@
 
 void init_nucleo_f031k6_sound(void)
 {
-	DBG_TRACE("Initializing sound on PB1");
-
 	set_nucleo_f031k6_pin_mode(SOUND_PORT, SOUND_PINOUT, PINMODE_ALTERNATE);
 	SOUND_PORT->AFR[0] &= ~(0xFu << 4); /* PB1, AF0 = TIM14_CH1 */
 

@@ -4,7 +4,6 @@
  * @auth: James Farrelly (C24402114)
  */
 
-#include <debug.h>
 #include <display.h>
 
 #include <backdrop.h>
@@ -156,7 +155,6 @@ static void s_close_map(void) {
 }
 
 static void SCENE_F(game, on_change)(void) {
-  DBG_INFO("Game scene activated");
   fill_rect(0, 0, SCREEN_W, SCREEN_H, COLOUR_BLACK);
 
   s_reset_all_states();
@@ -172,7 +170,6 @@ static void SCENE_F(game, s_on_click_pause_menu)() {
 
   switch (s_pause_option_at(s_selected_option)) {
   case PAUSE_OPTION_RESUME:
-    DBG_INFO("Resuming game");
     s_resume_play();
 
     break;
@@ -180,7 +177,6 @@ static void SCENE_F(game, s_on_click_pause_menu)() {
     s_open_map(true);
     break;
   case PAUSE_OPTION_RESTART:
-    DBG_INFO("Restarting game");
     s_reset_all_states();
     s_state = GAME_STATE_RUNNING;
 
@@ -189,7 +185,6 @@ static void SCENE_F(game, s_on_click_pause_menu)() {
 
     break;
   case PAUSE_OPTION_HOME_MENU:
-    DBG_INFO("Returning to home menu from game");
     change_scene(SCENE(menu));
 
     s_state = GAME_STATE_RUNNING;
@@ -202,7 +197,6 @@ static void SCENE_F(game, step)(const input_status *const input) {
   switch (s_state) {
   case GAME_STATE_RUNNING:
     if (input->trigger & BUTTON_ENTER) {
-      DBG_INFO("Game paused");
       stop_music();
       submit_endless_score();
       play_sound_effect(START_SOUND_NOTE, START_SOUND_MS);
@@ -235,7 +229,6 @@ static void SCENE_F(game, step)(const input_status *const input) {
 
       break;
     default:
-      DBG_INFO("Game ended, showing status screen");
       s_state = GAME_STATE_STATUS_SCREEN;
       draw_end_screen(running_status == RUNNING_STATUS_WIN);
       submit_endless_score();

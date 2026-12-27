@@ -7,7 +7,6 @@
 #include <stddef.h>
 
 #include <rand.h>
-#include <debug.h>
 #include <nucleo_f031k6/adc.h>
 #include <nucleo_f031k6/common.h>
 
@@ -17,7 +16,6 @@ static uint32_t s_rand_seed = SEED_FALLBACK;
 
 void init_rand(void)
 {
-    DBG_TRACE("Initializing random number generator...");
     init_nucleo_f031k6_adc();
 
     uint32_t seed = 0;
@@ -28,8 +26,6 @@ void init_rand(void)
 
     /* xorshift gets stuck if the state is zero */
     s_rand_seed = seed ? seed : SEED_FALLBACK;
-
-    DBG_TRACE("Random seed initialized: %lu", s_rand_seed);
 }
 
 static uint32_t s_prbs(void)

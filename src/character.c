@@ -8,7 +8,6 @@
 
 #include <nucleo_f031k6/clock.h>
 
-#include <debug.h>
 #include <display.h>
 #include <images_data.h>
 #include <io.h>
@@ -54,7 +53,6 @@ void render_character(void) {
 }
 
 void init_character(void) {
-  DBG_TRACE("Initializing character at position (" CONFIG_TEXT(PLAYER_START_X) ", " CONFIG_TEXT(PLAYER_START_Y) ")");
   SET_CHAR_IMG(char_front);
 
   s_char.orientation = 0;

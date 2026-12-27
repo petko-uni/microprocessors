@@ -5,12 +5,10 @@
  */
 
 #include <stdarg.h>
-#include <stdint.h>
 #include <stm32f031x6.h>
 
 #include <util.h>
 #include <rand.h>
-#include <debug.h>
 #include <music.h>
 #include <enemy.h>
 #include <display.h>
@@ -28,17 +26,12 @@ int main()
     init_nucleo_f031k6_pll();
     init_nucleo_f031k6_systick();
 
-    DBG_INIT();
-    DBG_TRACE("Initializing...");
-
     init_rand();
     init_music();
     init_display();
     init_io();
 
     change_scene(SCENE(menu));
-
-    DBG_TRACE("Done initializing");
 
     while (1)
     {

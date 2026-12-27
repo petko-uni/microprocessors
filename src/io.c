@@ -5,7 +5,6 @@
  */
 
 #include <io.h>
-#include <debug.h>
 
 #include <nucleo_f031k6/clock.h>
 #include <nucleo_f031k6/common.h>
@@ -43,8 +42,6 @@ static uint8_t s_current_held = 0b00000;
 
 void init_io()
 {
-    DBG_TRACE("Initializing inputs...");
-
     INPUT(ENTER);
     INPUT(RIGHT);
     INPUT(LEFT);

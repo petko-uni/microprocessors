@@ -7,7 +7,6 @@
 #include <scenes.h>
 #include <strings.h>
 #include <display.h>
-#include <debug.h>
 
 #include <notes.h>
 #include <music.h>
@@ -27,7 +26,6 @@ void change_scene(scene *scene)
 {
     if (s_current_scene != scene)
     {
-        DBG_INFO("Changing scene");
         s_current_scene = scene;
         s_current_scene->on_change();
     }
@@ -42,7 +40,6 @@ bool step_options(const input_status *const input, uint8_t num_options, uint8_t 
         else
             --*selected_option;
 
-        DBG_TRACE("Option navigated up to %d", *selected_option);
         play_sound_effect(MOVE_SOUND_NOTE, MOVE_SOUND_MS);
 
         return true;
@@ -54,7 +51,6 @@ bool step_options(const input_status *const input, uint8_t num_options, uint8_t 
         else
             ++*selected_option;
 
-        DBG_TRACE("Option navigated down to %d", *selected_option);
         play_sound_effect(MOVE_SOUND_NOTE, MOVE_SOUND_MS);
 
         return true;

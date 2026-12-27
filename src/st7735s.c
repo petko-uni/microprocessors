@@ -4,7 +4,6 @@
  * @auth: James Farrelly (C24402114)
  */
 
-#include <debug.h>
 #include <nucleo_f031k6/clock.h>
 #include <nucleo_f031k6/common.h>
 #include <st7735s.h>
@@ -45,8 +44,6 @@ static inline void s_pin_write(uint32_t mask, bool high) {
 }
 
 static void s_init_spi() {
-  DBG_INFO("Initializing SPI with PA5 = SCK and PA7 = MOSI as ports...");
-
   RCC->APB2ENR |= RCC_APB2ENR_SPI1EN; // Enable SPI
 
   // Pins 5 & 7 for SPI1.
@@ -95,8 +92,6 @@ void st7735s_cmd(uint8_t cmd, uint8_t *data, size_t dataLen) {
 }
 
 static void st7735s_rstcycl() {
-  DBG_INFO("Doing ST7735S reset cycle...");
-
   s_pin_write(CS, true);
   s_pin_write(RST, false);
 
@@ -185,8 +180,6 @@ static const uint8_t default_fp = 0x3c;
 static const uint8_t default_bp = 0x3c;
 
 void init_st7735s() {
-  DBG_INFO("Initializing ST7735S, PA3 = RST, PA4 = CS, PA6 = D/C...");
-
   RCC->AHBENR |= RCC_AHBENR_GPIOAEN;
   set_nucleo_f031k6_pin_mode(GPIOA, RST_PINOUT, PINMODE_OUTPUT); // PA3 = Reset
   set_nucleo_f031k6_pin_mode(GPIOA, CS_PINOUT,
@@ -198,15 +191,11 @@ void init_st7735s() {
 
   //=========== BOOT ===========
 
-  DBG_INFO("Doing ST7735S bootup sequence...");
-
   st7735s_rstcycl(); // Initial reset
   st7735s_swreset(); // SW reset
   st7735s_slpout();  // Exit sleep
 
   //======= PARAMS =========
-
-  DBG_INFO("Setting default ST7735S parameters...");
 
   st7735s_frmctr1(default_rtn, default_fp, default_bp); // Normal mode
   st7735s_frmctr2(default_rtn, default_fp, default_bp); // Idle mode
@@ -217,8 +206,6 @@ void init_st7735s() {
                  ST7735S_COLINV_IM);    // Column inversion on all modes
   st7735s_madctl(ST7735S_MADCTL_BGR);   // BGR color mode
   st7735s_colmod(ST7735S_COLMOD_16BIT); // 16 bit colour mode
-
-  DBG_INFO("Turning ST7735S display on...");
 
   st7735s_dispon(); // Turn display on
 }
