@@ -341,11 +341,21 @@
 
     var startScreen = document.getElementById('start');
 
+    /* iPhones: play even with the ring/silent switch on silent */
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+
     /* only works from inside a click or key press */
     function wakeSound() {
       var audio = Module.SDL2 && Module.SDL2.audioContext;
-      if (audio && audio.state === 'suspended') audio.resume();
+      /* iOS also has "interrupted", after a call or switching apps */
+      if (audio && audio.state !== 'running') audio.resume();
     }
+
+    /* open the page with ?audio on the end to see what the sound is doing */
+    if (location.search === '?audio') setInterval(function () {
+      var audio = Module.SDL2 && Module.SDL2.audioContext;
+      status_.textContent = 'audio: ' + (audio ? audio.state : 'none');
+    }, 500);
 
     function start() {
       startScreen.hidden = true;
