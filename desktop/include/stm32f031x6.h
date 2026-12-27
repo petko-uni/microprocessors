@@ -25,4 +25,8 @@ extern RCC_TypeDef desktop_rcc;
 #define RCC_AHBENR_GPIOAEN 0u
 #define RCC_AHBENR_GPIOBEN 0u
 
+/* the music is moved on from the delay loop here, so nothing to guard */
+static inline void __disable_irq(void) {}
+static inline void __enable_irq(void) {}
+
 #endif // !DESKTOP_STM32F031X6_H_

@@ -6,6 +6,7 @@
 
 #include <nucleo_f031k6/clock.h>
 #include <nucleo_f031k6/common.h>
+#include <music.h>
 
 volatile uint32_t nucleo_f031k6_millis = 0;
 
@@ -24,6 +25,7 @@ void init_nucleo_f031k6_systick(void)
 __attribute__((used)) void SysTick_Handler(void)
 {
     nucleo_f031k6_millis++;
+    tick_music();
 }
 #pragma clang diagnostic pop
 

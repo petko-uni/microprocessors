@@ -24,23 +24,31 @@ void init_nucleo_f031k6_sound(void)
 	TIM14->PSC = SOUND_CLOCK_HZ / SOUND_TICK_HZ - 1; /* divides by PSC + 1 */
 	TIM14->ARR = 1000 - 1;
 	TIM14->CCR1 = 0;																		/* start silent */
-	TIM14->CCMR1 = TIM_CCMR1_OC1M_2 | TIM_CCMR1_OC1M_1; /* PWM mode 1 */
+	/* PWM mode 1. Pitch and width are preloaded, so a change waits for the end of
+	 * the current cycle instead of cutting it short and clicking. */
+	TIM14->CCMR1 = TIM_CCMR1_OC1M_2 | TIM_CCMR1_OC1M_1 | TIM_CCMR1_OC1PE;
 	TIM14->CCER = TIM_CCER_CC1E;
 	TIM14->EGR = TIM_EGR_UG; /* load the prescaler now */
-	TIM14->CR1 = TIM_CR1_CEN;
+	TIM14->CR1 = TIM_CR1_ARPE | TIM_CR1_CEN;
 }
 
-void play_nucleo_f031k6_sound(uint32_t frequency)
+void play_nucleo_f031k6_sound(uint16_t melody, uint8_t level, uint16_t drum,
+															uint16_t effect)
 {
+	uint32_t frequency = effect ? effect : drum ? drum : melody;
+
 	if (frequency == 0)
 	{
 		TIM14->CCR1 = 0; /* 0% duty holds the pin low */
 		return;
 	}
 
+	if (effect || drum)
+		level = 0;
+
 	uint32_t period = SOUND_TICK_HZ / frequency;
 
+	/* a narrower pulse is quieter: a half, a quarter or an eighth of the cycle */
 	TIM14->ARR = period - 1;
-	TIM14->CCR1 = period / 2;
-	TIM14->CNT = 0;
+	TIM14->CCR1 = period >> (1 + level);
 }

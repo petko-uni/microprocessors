@@ -39,7 +39,6 @@ int main()
         read_latest_input(&input);
         
         step_scenes(&input);
-        step_music();
         step_hit_effect();
 
         nucleo_f031k6_delay(1);

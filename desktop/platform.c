@@ -32,14 +32,16 @@
 #include <nucleo_f031k6/adc.h>
 #include <nucleo_f031k6/clock.h>
 #include <nucleo_f031k6/sound.h>
+#include <music.h>
 #include <st7735s.h>
 
 #define WINDOW_SCALE 4 /* starting size; the window can be resized */
 #define FRAME_MS 16u
 #define SAMPLE_RATE 44100
-#define VOLUME 1500     /* out of 32767 */
-#define AUDIO_LEAD_MS 30 /* sound queued ahead, to avoid gaps */
-#define AUDIO_MAX_MS 90
+#define VOLUME 1500     /* the tune's, out of 32767 */
+#define DRUM_VOLUME 1200
+#define EFFECT_VOLUME 1800
+#define NUM_VOICES 3 /* tune, drums, effects */
 
 RCC_TypeDef desktop_rcc;
 volatile uint32_t nucleo_f031k6_millis = 0;
@@ -47,14 +49,20 @@ volatile uint32_t nucleo_f031k6_millis = 0;
 static SDL_Window *s_window;
 static SDL_Renderer *s_renderer;
 static SDL_Texture *s_texture;
+/* what each voice should be playing */
+static struct {
+  uint16_t frequency, volume;
+} s_voices[NUM_VOICES];
+#ifndef __EMSCRIPTEN__
 static SDL_AudioDeviceID s_audio;
+static uint32_t s_phases[NUM_VOICES];
+#endif
 
 /* what the LCD's own memory would hold, in its pixel format */
 static uint16_t s_pixels[SCREEN_H][SCREEN_W];
 static uint16_t s_x0, s_x1, s_y0, s_y1, s_x, s_y; /* drawing window */
 static bool s_inverted = false;
 
-static uint32_t s_frequency = 0, s_phase = 0, s_audio_ms = 0;
 static uint8_t s_pressed = 0; /* key presses not yet read */
 static bool s_god_wanted = false;
 static uint32_t s_paused_ms = 0; /* time the game has spent paused by the page */
@@ -118,45 +126,82 @@ static void s_handle_events(void) {
 
 /* ------------------------------------------------------------------ sound */
 
-/* makes the samples for the time since the last call */
-static void s_fill_audio(void) {
-  uint32_t now = SDL_GetTicks();
-  uint32_t ms = now - s_audio_ms;
-  s_audio_ms = now;
-
-  if (!s_audio)
+#ifdef __EMSCRIPTEN__
+/*
+ * The browser's own oscillators, one per voice. They run on its audio thread,
+ * so a slow frame can't leave a hole in the sound.
+ */
+EM_JS(void, s_web_init, (void), {
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!Context)
     return;
+  const audio = new Context();
 
-  uint32_t queued_ms =
-      SDL_GetQueuedAudioSize(s_audio) / (sizeof(int16_t) * SAMPLE_RATE / 1000);
-  if (queued_ms == 0)
-    ms += AUDIO_LEAD_MS;
-  if (queued_ms > AUDIO_MAX_MS)
+  /* where the page looks for it, to start it on the first tap or key */
+  Module.SDL2 = Module.SDL2 || {};
+  Module.SDL2.audioContext = audio;
+
+  Module.voices = [0, 1, 2].map(function() {
+    const tone = audio.createOscillator();
+    const gain = audio.createGain();
+    tone.type = 'square';
+    gain.gain.value = 0;
+    tone.connect(gain);
+    gain.connect(audio.destination);
+    tone.start();
+    return { tone: tone, gain: gain };
+  });
+
+  document.addEventListener('visibilitychange', function() {
+    if (document.hidden)
+      audio.suspend();
+    else
+      audio.resume();
+  });
+});
+
+EM_JS(void, s_web_voice, (int index, int frequency, int volume), {
+  const voice = Module.voices && Module.voices[index];
+  if (!voice)
     return;
-  if (ms > AUDIO_MAX_MS)
-    ms = AUDIO_MAX_MS;
+  const now = Module.SDL2.audioContext.currentTime;
 
-  int16_t samples[SAMPLE_RATE / 1000];
-  for (; ms; ms--) {
-    for (size_t i = 0; i < SDL_arraysize(samples); i++) {
-      s_phase += s_frequency;
-      if (s_phase >= SAMPLE_RATE)
-        s_phase %= SAMPLE_RATE;
+  if (frequency)
+    voice.tone.frequency.setValueAtTime(frequency, now);
+  /* a few ms to get there, so it doesn't click */
+  voice.gain.gain.setTargetAtTime(frequency ? volume / 32767 : 0, now, 0.003);
+});
+#else
+/* runs on SDL's audio thread */
+static void s_mix(void *unused, Uint8 *stream, int bytes) {
+  (void)unused;
+  int16_t *out = (int16_t *)stream;
 
-      samples[i] = !s_frequency                  ? 0
-                   : s_phase < SAMPLE_RATE / 2 ? VOLUME
-                                               : -VOLUME;
+  for (size_t i = 0; i < bytes / sizeof(*out); i++) {
+    int sample = 0;
+
+    for (int v = 0; v < NUM_VOICES; v++) {
+      if (!s_voices[v].frequency)
+        continue;
+      s_phases[v] = (s_phases[v] + s_voices[v].frequency) % SAMPLE_RATE;
+      sample += s_phases[v] < SAMPLE_RATE / 2 ? s_voices[v].volume
+                                              : -s_voices[v].volume;
     }
-    SDL_QueueAudio(s_audio, samples, sizeof(samples));
+    out[i] = (int16_t)sample;
   }
 }
+#endif
 
 void init_nucleo_f031k6_sound(void) {
+#ifdef __EMSCRIPTEN__
+  s_web_init();
+#else
   SDL_AudioSpec want = {0};
   want.freq = SAMPLE_RATE;
   want.format = AUDIO_S16SYS;
   want.channels = 1;
   want.samples = 512;
+  want.callback = s_mix;
 
   if (SDL_InitSubSystem(SDL_INIT_AUDIO) == 0)
     s_audio = SDL_OpenAudioDevice(NULL, 0, &want, NULL, 0);
@@ -165,11 +210,37 @@ void init_nucleo_f031k6_sound(void) {
     SDL_PauseAudioDevice(s_audio, 0);
   else
     fprintf(stderr, "No sound: %s\n", SDL_GetError());
+#endif
 }
 
-void play_nucleo_f031k6_sound(uint32_t frequency) {
-  s_fill_audio(); /* finish the old note first */
-  s_frequency = frequency;
+/* passes the voices on, or silence while the game is held up */
+static void s_apply_voices(bool silent) {
+#ifdef __EMSCRIPTEN__
+  for (int v = 0; v < NUM_VOICES; v++)
+    s_web_voice(v, silent ? 0 : s_voices[v].frequency, s_voices[v].volume);
+#else
+  if (s_audio)
+    SDL_PauseAudioDevice(s_audio, silent);
+#endif
+}
+
+void play_nucleo_f031k6_sound(uint16_t melody, uint8_t level, uint16_t drum,
+                              uint16_t effect) {
+#ifndef __EMSCRIPTEN__
+  SDL_LockAudioDevice(s_audio);
+#endif
+  s_voices[0].frequency = melody;
+  /* each level is quieter, and the tune makes room for an effect */
+  s_voices[0].volume = VOLUME >> (level + (effect != 0));
+  s_voices[1].frequency = drum;
+  s_voices[1].volume = DRUM_VOLUME;
+  s_voices[2].frequency = effect;
+  s_voices[2].volume = EFFECT_VOLUME;
+#ifdef __EMSCRIPTEN__
+  s_apply_voices(false);
+#else
+  SDL_UnlockAudioDevice(s_audio);
+#endif
 }
 
 /* ----------------------------------------------------------------- screen */
@@ -290,18 +361,14 @@ static void s_wait_while_paused(void) {
     return;
 
   uint32_t since = SDL_GetTicks();
-  uint32_t note = s_frequency;
-  s_frequency = 0;
-  if (s_audio)
-    SDL_ClearQueuedAudio(s_audio);
+  s_apply_voices(true);
 
   while (s_page_paused()) {
     SDL_PumpEvents();
     SDL_Delay(30);
   }
 
-  s_frequency = note;
-  s_audio_ms = SDL_GetTicks();
+  s_apply_voices(false);
   s_pressed = 0;
   s_paused_ms += SDL_GetTicks() - since;
 }
@@ -317,7 +384,7 @@ void nucleo_f031k6_delay(uint32_t ms) {
     s_wait_while_paused();
 #endif
     s_handle_events();
-    s_fill_audio();
+    tick_music(); /* the board does this from SysTick */
 
     if (SDL_GetTicks() - last_frame >= FRAME_MS) {
       last_frame = SDL_GetTicks();
@@ -342,8 +409,9 @@ bool read_latest_input(input_status *status) {
   if (s_god_wanted) {
     s_god_wanted = false;
     if (god_can_open()) {
-      play_nucleo_f031k6_sound(0);
+      s_apply_voices(true);
       god_menu(s_window, s_renderer);
+      s_apply_voices(false);
 #ifdef __EMSCRIPTEN__
       god_save_settings();
 #endif

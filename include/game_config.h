@@ -375,19 +375,20 @@
 #define TEMPO_LOW_4_PERCENT 200
 
 /* Silence at the end of each note, so repeated notes sound separate */
-#define NOTE_GAP_MS 20u
+#define NOTE_GAP_MS 8u
+#define NOTE_FADE_MS 40u
 
 /*
  * Drums, imitated on the buzzer. The kick is a falling tone; the snare and
  * hi-hat are random pitches from LOW_HZ up to LOW_HZ + DRUM_NOISE_SPAN_HZ.
  * A longer MS gives a heavier drum that covers more of the melody.
  */
-#define KICK_MS 35u
+#define KICK_MS 22u
 #define KICK_START_HZ 180u
 #define KICK_FALL_HZ 4u /* drop per ms; KICK_MS * this stays below start */
-#define SNARE_MS 30u
+#define SNARE_MS 18u
 #define SNARE_LOW_HZ 600u
-#define HAT_MS 8u
+#define HAT_MS 4u
 #define HAT_LOW_HZ 4000u
 #define DRUM_NOISE_SPAN_HZ 0x7ffu /* one less than a power of two */
 

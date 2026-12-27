@@ -4,16 +4,24 @@
  * @auth: James Farrelly (C24402114)
  */
 
+#include <stm32f031x6.h>
+
 #include <nucleo_f031k6/clock.h>
 #include <nucleo_f031k6/sound.h>
 
 #include <music.h>
-#include <rand.h>
 #include <game_config.h>
 
-#define LATE_MS 100u /* further behind than this: don't try to catch up */
+/*
+ * tick_music() runs from an interrupt, so anything that changes more than one
+ * of these from the game has interrupts off while it does.
+ */
 
-/* drum sounds: how long each lasts, and the pitches used */
+#define LATE_MS 100u /* further behind than this: don't try to catch up */
+#define PITCH_MASK 0x0fffu
+#define LENGTH_SHIFT 12
+
+static const uint16_t s_lengths[] = {MUSIC_LENGTHS};
 
 /* Current music state */
 static const music_track *s_current_track = 0;
@@ -26,43 +34,63 @@ static uint8_t s_beat_index = 0;
 static uint32_t s_beat_time = 0;
 static uint16_t s_noise = 1;
 
-static uint32_t s_output = 0; /* what the buzzer is playing now */
+/* Sound effect state */
+static uint16_t s_effect_frequency = 0;
+static uint32_t s_effect_end_time = 0;
+
 static bool s_muted = false;
 
-/* Sound effect state */
-static uint32_t s_effect_frequency = 0;
-static uint32_t s_effect_end_time = 0;
+/* what was last sent to the driver */
+static uint16_t s_sent_melody, s_sent_drum, s_sent_effect;
+static uint8_t s_sent_level;
 
 /* Tempo adjustment based on time remaining */
 static uint16_t s_tempo_multiplier =
     TEMPO_AT_START; /* Percentage: 100 = normal, 150 = 1.5x speed */
 
-static const music_note *s_current_note(void) {
-  return &s_current_track->phrases[s_phrase_index]->notes[s_note_index];
+static music_note s_current_note(void) {
+  return s_current_track->phrases[s_phrase_index]->notes[s_note_index];
 }
 
-/* only touch the timer on a change, as that restarts the wave */
-static void s_play(uint32_t frequency) {
+/* the note's length in ms at the current tempo */
+static uint32_t s_current_length(void) {
+  /* 100u instead of 100, to avoid signed division */
+  return (s_lengths[s_current_note() >> LENGTH_SHIFT] * 100u) /
+         s_tempo_multiplier;
+}
+
+/* only touch the hardware on a change */
+static void s_send(uint16_t melody, uint8_t level, uint16_t drum,
+                   uint16_t effect) {
   if (s_muted)
-    frequency = 0;
-  if (frequency == s_output)
+    melody = drum = effect = 0;
+
+  if (melody == s_sent_melody && level == s_sent_level && drum == s_sent_drum &&
+      effect == s_sent_effect)
     return;
 
-  s_output = frequency;
-  play_nucleo_f031k6_sound(frequency);
+  s_sent_melody = melody;
+  s_sent_level = level;
+  s_sent_drum = drum;
+  s_sent_effect = effect;
+  play_nucleo_f031k6_sound(melody, level, drum, effect);
 }
 
-static uint32_t s_random_pitch(uint32_t low) {
-  /* 16 bit xorshift */
+/* 16 bit xorshift. Its own, as the game's generator isn't interrupt safe. */
+static uint16_t s_random(void) {
   s_noise ^= s_noise << 7;
   s_noise ^= s_noise >> 9;
   s_noise ^= s_noise << 8;
 
-  return low + (s_noise & DRUM_NOISE_SPAN_HZ);
+  return s_noise;
+}
+
+static uint16_t s_random_pitch(uint16_t low) {
+  return low + (s_random() & DRUM_NOISE_SPAN_HZ);
 }
 
 /* the drum's pitch at this moment, or 0 if none is sounding */
-static uint32_t s_drum(uint32_t now) {
+static uint16_t s_drum(uint32_t now) {
   if (!s_current_track->beat)
     return 0;
 
@@ -92,119 +120,106 @@ static uint32_t s_drum(uint32_t now) {
 }
 
 static uint8_t s_random_phrase(const music_track *track) {
-  return sys_rand(0, track->length);
+  /* 0 to length - 1, without a division */
+  uint16_t r = s_random() + (uint16_t)nucleo_f031k6_millis;
+
+  return ((uint32_t)r * track->length) >> 16;
+}
+
+/* on to the note after this one; false at the end of a tune played once */
+static bool s_next_note(void) {
+  if (++s_note_index < s_current_track->phrases[s_phrase_index]->length)
+    return true;
+  s_note_index = 0;
+
+  if (s_current_track->loop == MUSIC_SHUFFLE)
+    s_phrase_index = s_random_phrase(s_current_track);
+  else if (++s_phrase_index >= s_current_track->length) {
+    s_phrase_index = 0;
+    return s_current_track->loop;
+  }
+
+  return true;
 }
 
 bool music_muted(void) { return s_muted; }
 
-void toggle_mute(void) {
-  s_muted = !s_muted;
-  s_play(0); /* the next note brings it back */
-}
+void toggle_mute(void) { s_muted = !s_muted; }
 
 void init_music(void) {
-  init_nucleo_f031k6_sound();
-  s_output = 0;
-
   s_current_track = 0;
-  s_phrase_index = s_note_index = 0;
-  s_note_start_time = 0;
   s_effect_frequency = 0;
-  s_effect_end_time = 0;
   s_tempo_multiplier = TEMPO_NORMAL_PERCENT;
+
+  init_nucleo_f031k6_sound();
 }
 
 void play_music(const music_track *track) {
   if (track == 0)
     return;
 
+  __disable_irq();
   s_current_track = track;
   s_phrase_index = track->loop == MUSIC_SHUFFLE ? s_random_phrase(track) : 0;
   s_note_index = 0;
   s_beat_index = 0;
   s_note_start_time = s_beat_time = nucleo_f031k6_millis;
-
-  if (s_effect_frequency == 0)
-    s_play(s_current_note()->frequency);
+  __enable_irq();
 }
 
-void stop_music(void) {
-  s_current_track = 0;
-  s_phrase_index = s_note_index = 0;
+void stop_music(void) { s_current_track = 0; }
 
-  /* Only stop sound if no effect is playing */
-  if (s_effect_frequency == 0) {
-    s_play(0);
-  }
-}
+void tick_music(void) {
+  uint32_t now = nucleo_f031k6_millis;
+  uint16_t melody = 0, drum = 0;
+  uint8_t level = 0;
 
-void step_music(void) {
-  uint32_t current_time = nucleo_f031k6_millis;
-
-  /* a sound effect takes priority until it has finished */
-  if (s_effect_frequency != 0) {
-    if (current_time < s_effect_end_time)
-      return;
-
+  if (s_effect_frequency && now >= s_effect_end_time)
     s_effect_frequency = 0;
-  }
 
-  /* If no music is playing, ensure sound is off */
-  if (s_current_track == 0) {
-    s_play(0);
-    return;
-  }
+  /* the tune carries on underneath an effect, so it stays in time */
+  if (s_current_track) {
+    uint32_t length = s_current_length();
 
-  /* Check if current note has finished */
-  const music_note *current_note = s_current_note();
-
-  /* 100u instead of 100, to avoid signed division */
-  uint32_t adjusted_duration =
-      (current_note->duration * 100u) / s_tempo_multiplier;
-
-  if (current_time - s_note_start_time >= adjusted_duration) {
-    if (++s_note_index >= s_current_track->phrases[s_phrase_index]->length) {
-      s_note_index = 0;
-
-      if (s_current_track->loop == MUSIC_SHUFFLE)
-        s_phrase_index = s_random_phrase(s_current_track);
-      else if (++s_phrase_index >= s_current_track->length) {
-        if (!s_current_track->loop) {
-          stop_music();
-          return;
-        }
-
-        s_phrase_index = 0;
+    if (now - s_note_start_time >= length) {
+      if (!s_next_note()) {
+        s_current_track = 0;
+        s_send(0, 0, 0, s_effect_frequency);
+        return;
       }
+
+      /* from when the last note should have ended, to stay on the beat */
+      s_note_start_time += length;
+      if (now - s_note_start_time >= LATE_MS)
+        s_note_start_time = now;
+
+      length = s_current_length();
     }
 
-    /* carry on from when the last note should have ended, to stay on the beat
-     */
-    s_note_start_time += adjusted_duration;
-    if (current_time - s_note_start_time >= LATE_MS)
-      s_note_start_time = current_time;
+    /* each note fades out, then leaves a very short silence */
+    uint32_t elapsed = now - s_note_start_time;
+    if (elapsed + NOTE_GAP_MS < length) {
+      uint32_t left = length - elapsed - NOTE_GAP_MS;
 
-    current_note = s_current_note();
-    adjusted_duration = (current_note->duration * 100u) / s_tempo_multiplier;
+      melody = s_current_note() & PITCH_MASK;
+      if (left <= NOTE_FADE_MS)
+        level = left <= NOTE_FADE_MS / 2 ? 2 : 1;
+    }
+
+    drum = s_drum(now);
   }
 
-  /* a short silence ends each note; drums cut in over the top */
-  uint32_t frequency = current_note->frequency;
-  if (current_time - s_note_start_time + NOTE_GAP_MS >= adjusted_duration)
-    frequency = 0;
-
-  uint32_t drum = s_drum(current_time);
-  s_play(drum ? drum : frequency);
+  s_send(melody, level, drum, s_effect_frequency);
 }
 
 void play_sound_effect(uint32_t frequency, uint16_t duration) {
   if (frequency == 0)
     return;
 
+  __disable_irq();
   s_effect_frequency = frequency;
   s_effect_end_time = nucleo_f031k6_millis + duration;
-
-  s_play(frequency);
+  __enable_irq();
 }
 
 void set_music_tempo_by_time(uint16_t time_remaining) {
