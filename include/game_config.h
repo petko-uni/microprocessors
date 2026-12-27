@@ -38,16 +38,16 @@
  * strings.h and do not change by themselves.
  * ========================================================================= */
 #define EASY_COIN_PERCENT 65
-#define EASY_TIME_S 120
+#define EASY_TIME_S 90
 #define EASY_COIN_TARGET 10
 
-#define MEDIUM_COIN_PERCENT 45
+#define MEDIUM_COIN_PERCENT 55
 #define MEDIUM_TIME_S 120
-#define MEDIUM_COIN_TARGET 15
+#define MEDIUM_COIN_TARGET 12
 
 #define HARD_COIN_PERCENT 20
-#define HARD_TIME_S 60
-#define HARD_COIN_TARGET 15
+#define HARD_TIME_S 120
+#define HARD_COIN_TARGET 12
 
 /* Endless has no time limit and no target, only a coin chance. */
 #define ENDLESS_COIN_PERCENT 25
@@ -156,7 +156,7 @@
  * Rooms along each side of a floor, 2 to 8. Above 6 the minimap overlaps the
  * right-hand torch.
  */
-#define MAP_SIZE 5
+#define MAP_SIZE 6
 
 /*
  * LOOP_PERCENT: chance a room opens both north and west. Higher gives more

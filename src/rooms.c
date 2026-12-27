@@ -19,6 +19,7 @@
 #include <display.h>
 #include <enemy.h>
 #include <font5x7.h>
+#include <game_config.h>
 #include <images_data.h>
 #include <infobox.h>
 #include <items.h>
@@ -28,7 +29,6 @@
 #include <scenes.h>
 #include <status.h>
 #include <util.h>
-#include <game_config.h>
 
 /* floor layout */
 #define MAP_START (MAP_SIZE / 2)
@@ -345,8 +345,18 @@ void redraw_minimap(void) {
                      ? MAP_COIN
                      : room_type_map_colour(ROOM_ID(x, y), MAP_VISITED);
 
-      fill_rect(MAP_X + x * MAP_PITCH, MAP_Y + y * MAP_PITCH, MAP_CELL,
-                MAP_CELL, colour);
+      uint8_t px = MAP_X + x * MAP_PITCH, py = MAP_Y + y * MAP_PITCH;
+      fill_rect(px, py, MAP_CELL, MAP_CELL, colour);
+
+      /*
+       * Open sides of the rooms you've been in, drawn in the gap between two
+       * cells. The maze edge is never open, so x - 1 and y - 1 are safe.
+       */
+      if ((s_open_west[y] & BIT(x)) && (s_visited[y] & (BIT(x) | BIT(x - 1))))
+        fill_rect(px - 1, py, 1, MAP_CELL, MAP_BORDER);
+      if ((s_open_north[y] & BIT(x)) &&
+          ((s_visited[y] | s_visited[y - 1]) & BIT(x)))
+        fill_rect(px, py - 1, MAP_CELL, 1, MAP_BORDER);
     }
   }
 }
@@ -386,8 +396,8 @@ static void s_draw_view_room(uint8_t x, uint8_t y) {
     draw_icon(icon_x, icon_y, s_has_key ? s_stairs_icon : s_locked_icon,
               s_has_key ? COLOUR_LIME : LOCKED_COLOUR, 1);
   else if (s_coins[y] & BIT(x))
-    fill_circle(icon_x + ICON_PIXELS / 2, icon_y + ICON_PIXELS / 2,
-                VIEW_COIN_R, MAP_COIN);
+    fill_circle(icon_x + ICON_PIXELS / 2, icon_y + ICON_PIXELS / 2, VIEW_COIN_R,
+                MAP_COIN);
   else
     draw_room_type_icon(get_room_type(room), icon_x, icon_y);
 }
@@ -612,6 +622,10 @@ void step_rooms(void) {
   static const area_t centre = {CENTRE_X, CENTRE_Y, CENTRE_SIZE, CENTRE_SIZE};
   bool on_centre = s_overlaps(player, &centre);
   bool arrived = on_centre && !was_on_centre;
+
+  if (was_on_centre && !on_centre)
+    redraw_coin(); /* your trail wiped a locked door or unused shrine */
+
   was_on_centre = on_centre;
 
   if (on_centre && get_player_room() == s_key_room && !s_has_key) {
