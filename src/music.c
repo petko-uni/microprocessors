@@ -104,7 +104,7 @@ void init_music(void) {
   s_effect_end_time = 0;
   s_tempo_multiplier = TEMPO_NORMAL_PERCENT;
 
-  DBG_INFO("Music system initialized");
+  DBG_TRACE("Music system initialized");
 }
 
 void play_music(const music_track *track) {
@@ -144,7 +144,7 @@ void step_music(void) {
       return;
 
     s_effect_frequency = 0;
-    DBG_DEBUG("Sound effect finished");
+    DBG_TRACE("Sound effect finished");
   }
 
   /* If no music is playing, ensure sound is off */
@@ -173,7 +173,7 @@ void step_music(void) {
         }
 
         s_phrase_index = 0;
-        DBG_DEBUG("Music looping");
+        DBG_TRACE("Music looping");
       }
     }
 

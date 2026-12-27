@@ -29,7 +29,7 @@ int main()
     init_nucleo_f031k6_systick();
 
     DBG_INIT();
-    DBG_INFO("Initializing...");
+    DBG_TRACE("Initializing...");
 
     init_rand();
     init_music();
@@ -38,7 +38,7 @@ int main()
 
     change_scene(SCENE(menu));
 
-    DBG_INFO("Done initializing");
+    DBG_TRACE("Done initializing");
 
     while (1)
     {

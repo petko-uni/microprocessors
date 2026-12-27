@@ -8,7 +8,6 @@
 #include <character.h>
 #include <display.h>
 #include <enemy.h>
-#include <game_config.h>
 #include <infobox.h>
 #include <items.h>
 #include <music.h>
@@ -18,6 +17,7 @@
 #include <st7735s.h>
 #include <status.h>
 #include <util.h>
+#include <game_config.h>
 
 /* change these two to set how many enemies there can be, and of which kind */
 
@@ -97,6 +97,9 @@ static uint8_t s_last_x, s_last_y; /* player position, for the ambusher */
 static int8_t s_head_x, s_head_y;  /* which way the player is going */
 
 static uint32_t s_hit_ms = 0;
+static uint32_t s_moved_ms;        /* when the player last moved */
+static uint8_t s_moved_x, s_moved_y;
+static bool s_befriended, s_lucky; /* once each per floor */
 static bool s_flashing = false, s_inverted = false;
 
 uint8_t get_enemy_level(void) {
@@ -117,7 +120,8 @@ static const level_t *s_endless_level(void) {
   uint8_t floors = get_floor() - 1;
   uint8_t step = floors < ENDLESS_RAMP_FLOORS ? floors : ENDLESS_RAMP_FLOORS;
 
-  level.count = ENDLESS_COUNT(floors < MAX_ENEMIES ? floors + 1 : MAX_ENEMIES);
+  level.count =
+      ENDLESS_COUNT(floors < MAX_ENEMIES ? floors + 1 : MAX_ENEMIES);
   level.move_ms = ENDLESS_BASE_MOVE_MS - ENDLESS_STEP_MOVE_MS * step;
   level.penalty_s = ENDLESS_BASE_PENALTY_S + ENDLESS_STEP_PENALTY_S * step;
   level.wait_ms = ENDLESS_BASE_WAIT_MS - ENDLESS_STEP_WAIT_MS * step;
@@ -141,6 +145,7 @@ void set_enemy_difficulty(enemy_difficulty_t difficulty) {
 }
 
 void reset_enemies(void) {
+  s_befriended = s_lucky = false;
   for (uint8_t i = 0; i < MAX_ENEMIES; i++) {
     s_enemies[i].active = false;
     s_enemies[i].next_ms = nucleo_f031k6_millis + s_level()->respawn_ms;
@@ -148,6 +153,7 @@ void reset_enemies(void) {
 }
 
 void resume_enemies(uint32_t paused_ms) {
+  s_moved_ms += paused_ms;
   for (uint8_t i = 0; i < MAX_ENEMIES; i++)
     s_enemies[i].next_ms += paused_ms;
 }
@@ -229,6 +235,8 @@ static void s_render(const enemy_t *e) {
 
   /* eyes follow the player */
   uint16_t edge = IS_AMBUSHER(e) ? AMBUSHER_EDGE : CHASER_EDGE;
+  if (s_lucky)
+    edge = COLOUR_PINK;
   if (s_is_boss(e))
     edge = BOSS_EDGE;
   if (freeze_tint())
@@ -266,8 +274,8 @@ static bool s_try_step(enemy_t *e, bool x_axis, uint8_t tx, uint8_t ty) {
     return false;
 
   for (uint8_t i = 0; i < MAX_ENEMIES; i++)
-    if (ENEMIES_BLOCK && &s_enemies[i] != e && s_enemies[i].active &&
-        s_enemies[i].on_screen && s_hits(&next, &s_enemies[i].body))
+    if (ENEMIES_BLOCK && &s_enemies[i] != e && s_enemies[i].active && s_enemies[i].on_screen &&
+        s_hits(&next, &s_enemies[i].body))
       return false;
 
   /* clear only the strip left behind: the redraw covers the rest (no flicker)
@@ -363,6 +371,17 @@ static void s_hit_player(enemy_t *e) {
   e->next_ms = nucleo_f031k6_millis + s_level()->respawn_ms;
   s_erase(e);
 
+  /* stand quite still and one of them turns out to be friendly */
+  if (!s_befriended && nucleo_f031k6_millis - s_moved_ms >= FRIEND_STILL_MS) {
+    s_befriended = true;
+    inc_infobox_coins();
+    show_message("Friend!", COLOUR_PINK);
+    play_sound_effect(KEY_SOUND_NOTE, KEY_SOUND_MS);
+    redraw_coin();
+    render_character();
+    return;
+  }
+
   uint8_t lives = get_lives();
   hurt_player();
   if (s_is_boss(e) && get_lives() < lives) /* not if a shield blocked it */
@@ -397,8 +416,7 @@ void enter_room_enemies(void) {
       continue;
 
     if (e->room == here) {
-      s_appear(e, s_start_pos[START_SPOT(i)][0], s_start_pos[START_SPOT(i)][1],
-               NO_DOOR);
+      s_appear(e, s_start_pos[START_SPOT(i)][0], s_start_pos[START_SPOT(i)][1], NO_DOOR);
     } else if (e->on_screen) {
       /* left behind: it has to walk to the door before it can follow */
       uint8_t side;
@@ -475,6 +493,18 @@ static void s_step_away(enemy_t *e, uint8_t index) {
 void step_enemies(void) {
   const character *player = get_character();
   uint32_t now = nucleo_f031k6_millis;
+
+  if (player->x != s_moved_x || player->y != s_moved_y) {
+    s_moved_x = player->x, s_moved_y = player->y;
+    s_moved_ms = now;
+  }
+
+  if (!s_lucky && s_difficulty == ENEMY_ENDLESS &&
+      get_infobox_coins() == LUCKY_COINS) {
+    s_lucky = true;
+    show_message("Lucky!", COLOUR_PINK);
+    render_enemies();
+  }
 
   if (enemies_frozen()) {
     /* no moving or hitting: just redraw now and then to animate the tint */

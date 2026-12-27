@@ -43,7 +43,7 @@ static uint8_t s_current_held = 0b00000;
 
 void init_io()
 {
-    DBG_INFO("Initializing inputs...");
+    DBG_TRACE("Initializing inputs...");
 
     INPUT(ENTER);
     INPUT(RIGHT);

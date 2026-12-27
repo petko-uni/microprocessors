@@ -51,5 +51,9 @@ const music_track *get_victory_music(void);
  * Get the defeat music track (plays once)
  */
 const music_track *get_defeat_music(void);
+/**
+ * Get the tune hidden on the pause screen (plays once)
+ */
+const music_track *get_secret_music(void);
 
 #endif // MUSIC_TRACKS_H_

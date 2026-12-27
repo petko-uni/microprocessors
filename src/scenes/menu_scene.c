@@ -30,8 +30,8 @@
 #include <scenes.h>
 #include <strings.h>
 
-#include <scenes/menu_scene.h>
 #include <game_config.h>
+#include <scenes/menu_scene.h>
 
 #define NUM_OPTIONS_MODE_SELECT (sizeof(s_mode_select_options) / sizeof(char *))
 
@@ -178,16 +178,15 @@ static void s_draw_mode_option(uint8_t i) {
   uint8_t y = MODE_SELECT_OPTIONS_OFFSET_Y + i * OPTION_ROW_HEIGHT;
   uint8_t len = s_mode_select_option_sizes[i];
 
-  fill_rect(OPTION_BAR_X, y - 1, OPTION_BAR_W, OPTION_ROW_HEIGHT,
-            COLOUR_BLACK);
+  fill_rect(OPTION_BAR_X, y - 1, OPTION_BAR_W, OPTION_ROW_HEIGHT, COLOUR_BLACK);
   if (selected) { /* a marker each side: inverted, the lettering is lost */
     fill_rect(OPTION_BAR_X, y + 3, MARKER_W, MARKER_H, COLOUR_WHITE);
-    fill_rect(OPTION_BAR_X + OPTION_BAR_W - MARKER_W, y + 3, MARKER_W,
-              MARKER_H, COLOUR_WHITE);
+    fill_rect(OPTION_BAR_X + OPTION_BAR_W - MARKER_W, y + 3, MARKER_W, MARKER_H,
+              COLOUR_WHITE);
   }
 
   set_text_style(selected && i == MODE_SELECT_OPTION_RANDOM ? s_random_style
-                                                           : s_mode_styles[i]);
+                                                            : s_mode_styles[i]);
   print_text(s_mode_select_options[i], len, MODE_SELECT_SCALE,
              CENTER_X(len, MODE_SELECT_SCALE), y, colour, COLOUR_BLACK);
   set_text_style(TEXT_PLAIN);
@@ -303,9 +302,9 @@ static void SCENE_F(menu, s_render)() {
     draw_rect(0, 0, TITLE_INNER_DIMENSIONS, COLOUR_WHITE);
 
     print_title(STRING(MENU_TITLE_TOP), TITLE_SCALE, TITLE_OFFSET_X,
-               TITLE_TOP_OFFSET_Y, COLOUR_RED, COLOUR_BLACK);
+                TITLE_TOP_OFFSET_Y, COLOUR_RED, COLOUR_BLACK);
     print_title(STRING(MENU_TITLE_BOTTOM), TITLE_SCALE, TITLE_OFFSET_X,
-               TITLE_BOTTOM_OFFSET_Y, COLOUR_WHITE, COLOUR_BLACK);
+                TITLE_BOTTOM_OFFSET_Y, COLOUR_WHITE, COLOUR_BLACK);
 
     print_text(STRING(MENU_PLAY), PLAY_SCALE, PLAY_OFFSET_X, PLAY_OFFSET_Y,
                COLOUR_WHITE, COLOUR_BLACK);
@@ -384,8 +383,7 @@ void set_up_mode(uint8_t mode) {
   case MODE_SELECT_OPTION_RANDOM:
     set_coin_generation_chance(
         sys_rand(RANDOM_COIN_PERCENT_MIN, RANDOM_COIN_PERCENT_MAX + 1));
-    set_infobox_start_time(
-        sys_rand(RANDOM_TIME_S_MIN, RANDOM_TIME_S_MAX + 1));
+    set_infobox_start_time(sys_rand(RANDOM_TIME_S_MIN, RANDOM_TIME_S_MAX + 1));
     set_infobox_coins(
         sys_rand(RANDOM_COIN_TARGET_MIN, RANDOM_COIN_TARGET_MAX + 1));
     set_enemy_difficulty((enemy_difficulty_t)sys_rand(0, 3));
@@ -442,6 +440,16 @@ static void SCENE_F(menu, step)(const input_status *const input) {
     s_step_play_blink();
     s_step_walker();
     step_torches();
+
+    static uint8_t ups = 0; /* Up three times shows who made this */
+    if (input->trigger & BUTTON_UP && ++ups == 3) {
+      ups = 0;
+      fill_rect(0, BEST_OFFSET_Y - 2, SCREEN_W, 22, COLOUR_BLACK);
+      print_text(STRING(MENU_AUTHOR_L1), 1, CENTER_X(STR_MENU_AUTHOR_L1_LEN, 1),
+                 BEST_OFFSET_Y, COLOUR_CYAN, COLOUR_BLACK);
+      print_text(STRING(MENU_AUTHOR_L2), 1, CENTER_X(STR_MENU_AUTHOR_L2_LEN, 1),
+                 BEST_OFFSET_Y + 11, COLOUR_CYAN, COLOUR_BLACK);
+    }
 
     if (input->trigger & BUTTON_ENTER)
       home_menu_on_click();

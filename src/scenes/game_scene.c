@@ -65,6 +65,7 @@ static const uint16_t s_pause_option_colours[] = {COLOUR_LIME, COLOUR_CYAN,
 SCENE_GET_DEF(game);
 static uint8_t s_state = GAME_STATE_RUNNING;
 static uint8_t s_selected_option = 0; /* position in the list */
+static uint8_t s_code;                /* Left and Right presses, as bits */
 static uint32_t s_stopped_ms = 0;     /* when play was interrupted */
 static bool s_map_from_pause = false;
 
@@ -207,6 +208,7 @@ static void SCENE_F(game, step)(const input_status *const input) {
       play_sound_effect(START_SOUND_NOTE, START_SOUND_MS);
 
       s_selected_option = 0;
+      s_code = 1; /* the leading 1 marks where the presses start */
       s_stopped_ms = nucleo_f031k6_millis;
       s_state = GAME_STATE_PAUSED;
       SCENE_F(game, s_render_pause_menu)();
@@ -251,6 +253,12 @@ static void SCENE_F(game, step)(const input_status *const input) {
     step_torches();
 
     uint8_t previous = s_selected_option;
+
+    if (input->trigger & (BUTTON_LEFT | BUTTON_RIGHT)) {
+      s_code = (s_code << 1) | !!(input->trigger & BUTTON_RIGHT);
+      if ((s_code & 0x1f) == 0x15) /* Left, Right, Left, Right */
+        play_music(get_secret_music());
+    }
 
     if (step_options(input, s_pause_count(), &s_selected_option)) {
       s_draw_pause_option(previous);

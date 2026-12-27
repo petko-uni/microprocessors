@@ -118,7 +118,7 @@ void init_display() {
 
   init_st7735s();
 
-  DBG_INFO("Filling screen with black...");
+  DBG_TRACE("Filling screen with black...");
 
   fill_rect(0, 0, SCREEN_W, SCREEN_H, COLOUR_BLACK);
 }

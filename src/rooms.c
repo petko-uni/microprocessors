@@ -19,7 +19,6 @@
 #include <display.h>
 #include <enemy.h>
 #include <font5x7.h>
-#include <game_config.h>
 #include <images_data.h>
 #include <infobox.h>
 #include <items.h>
@@ -29,6 +28,7 @@
 #include <scenes.h>
 #include <status.h>
 #include <util.h>
+#include <game_config.h>
 
 /* floor layout */
 #define MAP_START (MAP_SIZE / 2)
@@ -142,6 +142,11 @@ static bool s_is_open_at(uint8_t x, uint8_t y, uint8_t side) {
 }
 
 static bool s_is_open(uint8_t side) { return s_is_open_at(s_x, s_y, side); }
+
+/* one wall on each floor has something behind it */
+static room_t s_secret_room;
+static uint8_t s_secret_side;
+static uint32_t s_lean_ms;
 
 room_t get_player_room(void) { return ROOM_ID(s_x, s_y); }
 
@@ -275,6 +280,15 @@ static void s_generate_floor(void) {
 
   place_room_types();
 
+  s_secret_room = random_room();
+  s_secret_side = sys_rand(0, SIDE_COUNT);
+  for (uint8_t i = 0; i < SIDE_COUNT; i++) { /* it has to be a wall */
+    if (!s_is_open_at(ROOM_COL(s_secret_room), ROOM_ROW(s_secret_room),
+                      s_secret_side))
+      break;
+    s_secret_side = (s_secret_side + 1) % SIDE_COUNT;
+  }
+
   bool any_coin = false;
   for (uint8_t y = 0; y < MAP_SIZE; y++) {
     for (uint8_t x = 0; x < MAP_SIZE; x++) {
@@ -396,8 +410,8 @@ static void s_draw_view_room(uint8_t x, uint8_t y) {
     draw_icon(icon_x, icon_y, s_has_key ? s_stairs_icon : s_locked_icon,
               s_has_key ? COLOUR_LIME : LOCKED_COLOUR, 1);
   else if (s_coins[y] & BIT(x))
-    fill_circle(icon_x + ICON_PIXELS / 2, icon_y + ICON_PIXELS / 2, VIEW_COIN_R,
-                MAP_COIN);
+    fill_circle(icon_x + ICON_PIXELS / 2, icon_y + ICON_PIXELS / 2,
+                VIEW_COIN_R, MAP_COIN);
   else
     draw_room_type_icon(get_room_type(room), icon_x, icon_y);
 }
@@ -431,6 +445,14 @@ void render_current_room(void) {
   /* clear the margins the 3x3 grid doesn't cover */
   fill_rect(ROOM_PIXELS, 0, SCREEN_W - ROOM_PIXELS, SCREEN_W, COLOUR_BLACK);
   fill_rect(0, ROOM_PIXELS, SCREEN_W, SCREEN_W - ROOM_PIXELS, COLOUR_BLACK);
+
+  if (get_player_room() == s_secret_room) { /* the crack that gives it away */
+    uint8_t x = s_arms[s_secret_side].x + TILE / 2;
+    uint8_t y = s_arms[s_secret_side].y + TILE / 2;
+    fill_rect(x, y - 6, 2, 4, COLOUR_BLACK);
+    fill_rect(x - 2, y - 2, 2, 4, COLOUR_BLACK);
+    fill_rect(x, y + 2, 2, 4, COLOUR_BLACK);
+  }
 
   redraw_coin();
   paint_room_floor();
@@ -602,6 +624,48 @@ void remove_coin(void) {
   fill_circle(COIN_X, COIN_Y, COIN_R, COLOUR_BLACK);
 }
 
+/* a glimpse of the hoard behind the wall, then back with the coins */
+static void s_open_secret(void) {
+  uint32_t start = nucleo_f031k6_millis;
+  s_secret_room = (room_t)-1;
+
+  s_wipe(s_secret_side);
+  for (uint8_t y = 40; y <= 88; y += 24)
+    for (uint8_t x = 40; x <= 88; x += 24)
+      draw_coin(x, y);
+  play_sound_effect(KEY_SOUND_NOTE, KEY_SOUND_MS);
+  nucleo_f031k6_delay(SECRET_SHOW_MS);
+  s_wipe(s_secret_side);
+
+  render_current_room();
+  render_character();
+  for (uint8_t i = 0; i < SECRET_COINS; i++)
+    inc_infobox_coins();
+  streak_coin();
+  show_message("Secret!", COLOUR_GOLD);
+  resume_infobox(); /* looking costs no time */
+  resume_enemies(nucleo_f031k6_millis - start);
+}
+
+/* true once you've leaned on the cracked wall for long enough */
+static bool s_leaning(const character *player) {
+  character probe = *player;
+  if (s_secret_side == SIDE_TOP)
+    probe.y--;
+  else if (s_secret_side == SIDE_LEFT)
+    probe.x--;
+  else if (s_secret_side == SIDE_RIGHT)
+    probe.x++;
+  else
+    probe.y++;
+
+  if (get_player_room() != s_secret_room || s_is_open(s_secret_side) ||
+      !s_overlaps(&probe, &s_arms[s_secret_side]))
+    s_lean_ms = nucleo_f031k6_millis;
+
+  return nucleo_f031k6_millis - s_lean_ms >= SECRET_PUSH_MS;
+}
+
 void step_rooms(void) {
   const character *player = get_character();
 
@@ -618,14 +682,17 @@ void step_rooms(void) {
     return;
   }
 
+  if (s_leaning(player)) {
+    s_open_secret();
+    return;
+  }
+
   static bool was_on_centre = false;
   static const area_t centre = {CENTRE_X, CENTRE_Y, CENTRE_SIZE, CENTRE_SIZE};
   bool on_centre = s_overlaps(player, &centre);
   bool arrived = on_centre && !was_on_centre;
-
   if (was_on_centre && !on_centre)
     redraw_coin(); /* your trail wiped a locked door or unused shrine */
-
   was_on_centre = on_centre;
 
   if (on_centre && get_player_room() == s_key_room && !s_has_key) {

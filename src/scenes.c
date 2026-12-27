@@ -42,7 +42,7 @@ bool step_options(const input_status *const input, uint8_t num_options, uint8_t 
         else
             --*selected_option;
 
-        DBG_DEBUG("Option navigated up to %d", *selected_option);
+        DBG_TRACE("Option navigated up to %d", *selected_option);
         play_sound_effect(MOVE_SOUND_NOTE, MOVE_SOUND_MS);
 
         return true;
@@ -54,7 +54,7 @@ bool step_options(const input_status *const input, uint8_t num_options, uint8_t 
         else
             ++*selected_option;
 
-        DBG_DEBUG("Option navigated down to %d", *selected_option);
+        DBG_TRACE("Option navigated down to %d", *selected_option);
         play_sound_effect(MOVE_SOUND_NOTE, MOVE_SOUND_MS);
 
         return true;

@@ -228,6 +228,13 @@
 /* Eighths added to your time per pixel on a web: 8 is half speed */
 #define WEB_SLOW_EIGHTHS 8
 
+/* Easter eggs */
+#define FRIEND_STILL_MS 10000u /* stand still this long: a shadow is friendly */
+#define LUCKY_COINS 13         /* Endless: shadows turn pink on this many */
+#define SECRET_PUSH_MS 2000u   /* lean on the cracked wall this long */
+#define SECRET_COINS 5         /* what is behind it */
+#define SECRET_SHOW_MS 1200u   /* how long you see the hoard */
+
 /* =========================================================================
  * 4. Player
  * ========================================================================= */

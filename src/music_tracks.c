@@ -184,3 +184,9 @@ const music_track *get_game_music(void) {
 const music_track *get_victory_music(void) { return &victory_track; }
 
 const music_track *get_defeat_music(void) { return &defeat_track; }
+/* ---- the secret tune: Left, Right, Left, Right on the pause screen ---- */
+PHRASE(secret_a, {G5, S}, {E5, S}, {C5, S}, {E5, S}, {G5, S}, {C6, E}, {R, S},
+       {A5, S}, {B5, S}, {C6, S}, {D6, E}, {B5, S}, {C6, H});
+TRACK(secret_track, MUSIC_ONCE, 0, 0, &secret_a);
+
+const music_track *get_secret_music(void) { return &secret_track; }

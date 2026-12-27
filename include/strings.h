@@ -45,6 +45,13 @@
 #define STR_MENU_HELP       "Down: help"       // Home menu hint for the help screen
 #define STR_MENU_HELP_LEN   LEN(STR_MENU_HELP) // Length of "Down: help"
 
+#define STR_MENU_AUTHOR_L1        "Nikita Petko"    // Author name line 1
+#define STR_MENU_AUTHOR_L1_LEN    LEN(STR_MENU_AUTHOR_L1) // Length of the author name line 1
+
+#define STR_MENU_AUTHOR_L2        "C24402114 (TU857)"    // Author name line 2
+#define STR_MENU_AUTHOR_L2_LEN    LEN(STR_MENU_AUTHOR_L2) // Length of the author name line 2
+
+
 // ===== Mode select header =====
 
 #define STR_MODE_SELECT_TITLE     "Game Mode"  // Header text shown at the top of the mode select screen

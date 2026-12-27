@@ -54,8 +54,7 @@ void render_character(void) {
 }
 
 void init_character(void) {
-  DBG_INFO("Initializing character at position (" CONFIG_TEXT(
-      PLAYER_START_X) ", " CONFIG_TEXT(PLAYER_START_Y) ")");
+  DBG_TRACE("Initializing character at position (" CONFIG_TEXT(PLAYER_START_X) ", " CONFIG_TEXT(PLAYER_START_Y) ")");
   SET_CHAR_IMG(char_front);
 
   s_char.orientation = 0;
@@ -110,7 +109,8 @@ void step_character(const input_status *const input) {
     latest_v = input->trigger & VERTICAL;
 
   uint32_t now = nucleo_f031k6_millis;
-  uint16_t interval = room_move_interval(item_move_interval(PLAYER_MOVE_MS));
+  uint16_t interval =
+      room_move_interval(item_move_interval(PLAYER_MOVE_MS));
   if (diagonal) /* about 1.4 times as far, so take about as much longer */
     interval += (interval * 3) >> 3;
 
@@ -126,9 +126,10 @@ void step_character(const input_status *const input) {
 
   s_char.oldx = s_char.x, s_char.oldy = s_char.y;
 
-  int8_t dx =
-      s_axis(input->held, latest_h, HORIZONTAL, BUTTON_LEFT, BUTTON_RIGHT);
-  int8_t dy = s_axis(input->held, latest_v, VERTICAL, BUTTON_UP, BUTTON_DOWN);
+  int8_t dx = s_axis(input->held, latest_h, HORIZONTAL, BUTTON_LEFT,
+                     BUTTON_RIGHT);
+  int8_t dy =
+      s_axis(input->held, latest_v, VERTICAL, BUTTON_UP, BUTTON_DOWN);
 
   /* each axis on its own, so you slide along a wall */
   bool hmoved = s_try_move(dx, 0);
