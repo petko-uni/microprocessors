@@ -26,21 +26,25 @@
  * Declare scene getter function
  * @param x Scene name identifier
  */
-#define SCENE_GET_DEC(x) scene* SCENE_F(x, get)(void)
+#define SCENE_GET_DEC(x) scene *SCENE_F(x, get)(void)
 
 /**
  * Define scene getter function with static scene instance
  * @param x Scene name identifier
  */
-#define SCENE_GET_DEF(x) static scene* s_##x##_scene; SCENE_GET_DEC(x) { return s_##x##_scene; }
+#define SCENE_GET_DEF(x)                                                    \
+    static void SCENE_F(x, on_change)(void);                                       \
+    static void SCENE_F(x, step)(const input_status *const input);                 \
+    static scene s_##x##_scene = {SCENE_F(x, on_change), SCENE_F(x, step)}; \
+    SCENE_GET_DEC(x) { return &s_##x##_scene; }
 
 /**
  * Scene structure containing callback functions
  */
-typedef struct scene 
+typedef struct scene
 {
-    void (*on_change)();                            /* Called when scene becomes active */
-    void (*step)(const input_status* const input); /* Called each frame to update scene */
+    void (*on_change)();                           /* Called when scene becomes active */
+    void (*step)(const input_status *const input); /* Called each frame to update scene */
 } scene;
 
 #endif // !SCENES_SCENE_H_

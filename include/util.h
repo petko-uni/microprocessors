@@ -11,12 +11,6 @@
 #include <stdbool.h>
 
 /**
- * The current stepped frame counter
- * Incremented each game loop iteration for timing calculations
- */
-extern uint32_t game_frame;
-
-/**
  * Check if two rectangles intersect
  * @param x1 First rectangle X position
  * @param y1 First rectangle Y position

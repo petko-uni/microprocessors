@@ -121,14 +121,6 @@ void st7735s_bufw_beg(void);
  * @param data The data.
  * @param n The amount of data.
  */
-void st7735s_bufw8(uint8_t data, size_t n);
-
-/**
- * Buffer out n amount of data to SPI port.
- *
- * @param data The data.
- * @param n The amount of data.
- */
 void st7735s_bufw16(uint16_t data, size_t n);
 
 /**
@@ -137,75 +129,13 @@ void st7735s_bufw16(uint16_t data, size_t n);
 void st7735s_bufw_end(void);
 
 /**
- * Run a reset pin cycle with ST7735S RST pin.
- */
-void st7735s_rstcycl(void);
-
-/**
- * Sends a SWRESET command.
- */
-void st7735s_swreset(void);
-
-/**
- * Sends a SLPOUT command.
- */
-void st7735s_slpout(void);
-
-/**
- * Sends a FRMCTR1 command
+ * Sends a command with optional data to the ST7735S.
  *
- * @param rtna The RTN period
- * @param fpa The front porch
- * @param bpa The back porch
+ * @param cmd The command byte.
+ * @param data Pointer to the data buffer.
+ * @param dataLen Length of the data buffer.
  */
-void st7735s_frmctr1(uint8_t rtna, uint8_t fpa, uint8_t bpa);
-
-/**
- * Sends a FRMCTR2 command
- *
- * @param rtnb The RTN period
- * @param fpb The front porch
- * @param bpb The back porch
- */
-void st7735s_frmctr2(uint8_t rtnb, uint8_t fpb, uint8_t bpb);
-
-/**
-* Sends a FRMCTR3 command
-*
-* @param rtnc The RTN period
-* @param fpc The front porch
-* @param bpc The back porch
-* @param rtnd The RTN period D
-* @param fpd The front porch
-* @param bpd The back porch
-*/
-void st7735s_frmctr3(uint8_t rtnc, uint8_t fpc, uint8_t bpc, uint8_t rtnd, uint8_t fpd, uint8_t bpd);
-
-/**
- * Sends a INVCTR command
- *
- * @param nl The inversion setting.
- */ 
-void st7735s_invctr(uint8_t nl);
-
-/**
- * Sends a MADCTL command
- *
- * @param m The params.
- */
-void st7735s_madctl(uint8_t m);
-
-/**
- * Sends a COLMOD command.
- *
- * @param ifpf The colmod mode.
- */
-void st7735s_colmod(uint8_t ifpf);
-
-/**
- * Sends a DISPON command.
- */
-void st7735s_dispon(void);
+void st7735s_cmd(uint8_t cmd, uint8_t *data, size_t dataLen);
 
 /**
  * Sends a RAMWR command.

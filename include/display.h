@@ -47,17 +47,6 @@ void put_image(uint8_t x, uint8_t y, uint8_t width, uint8_t height,
                const uint16_t *imageBuf, uint8_t orientation);
 
 /**
- * Draw a line between two points
- * @param x0 Starting X coordinate
- * @param y0 Starting Y coordinate
- * @param x1 Ending X coordinate
- * @param y1 Ending Y coordinate
- * @param colour 16-bit RGB565 color value
- */
-void draw_line(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1,
-               uint16_t colour);
-
-/**
  * Draw a rectangle outline
  * @param x X coordinate of top-left corner
  * @param y Y coordinate of top-left corner

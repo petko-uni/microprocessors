@@ -11,25 +11,19 @@
 
 #include <notes.h>
 #include <music.h>
+#include <game_config.h>
 
-SCENE_GET_DEF(current); // psuedo scene
+static scene *s_current_scene; /* NULL until the first change_scene */
 
-void init_scenes()
+void step_scenes(const input_status *const input)
 {
-    DBG_INFO("Initializing scenes...");
-    SCENE_F(menu, init)();
-    SCENE_F(game, init)();
-    DBG_INFO("Scenes initialized");
-}
-
-void step_scenes(const input_status* const input)
-{
-    if (!s_current_scene) return;
+    if (!s_current_scene)
+        return;
 
     s_current_scene->step(input);
 }
 
-void change_scene(scene* scene)
+void change_scene(scene *scene)
 {
     if (s_current_scene != scene)
     {
@@ -39,7 +33,7 @@ void change_scene(scene* scene)
     }
 }
 
-bool step_options(const input_status* const input, uint8_t num_options, uint8_t* selected_option)
+bool step_options(const input_status *const input, uint8_t num_options, uint8_t *selected_option)
 {
     if (input->trigger & BUTTON_UP)
     {
@@ -48,40 +42,23 @@ bool step_options(const input_status* const input, uint8_t num_options, uint8_t*
         else
             --*selected_option;
 
-        DBG_TRACE("Option navigated up to %d", *selected_option);
-        play_sound_effect(C5, 50);
+        DBG_DEBUG("Option navigated up to %d", *selected_option);
+        play_sound_effect(MOVE_SOUND_NOTE, MOVE_SOUND_MS);
 
         return true;
-    } else if (input->trigger & BUTTON_DOWN)
+    }
+    else if (input->trigger & BUTTON_DOWN)
     {
         if (*selected_option == num_options - 1)
             *selected_option = 0;
         else
             ++*selected_option;
 
-        DBG_TRACE("Option navigated down to %d", *selected_option);
-        play_sound_effect(C5, 50);
+        DBG_DEBUG("Option navigated down to %d", *selected_option);
+        play_sound_effect(MOVE_SOUND_NOTE, MOVE_SOUND_MS);
 
         return true;
     }
 
     return false;
-}
-
-void render_options(
-    const char* const options[], 
-    const uint8_t option_sizes[],
-    const uint16_t option_colours[],
-    const uint8_t num_options, 
-    const uint8_t selected_option, 
-    const uint8_t xOffset, 
-    const uint8_t yOffset
-) {
-   for (uint8_t i = 0; i < num_options; i++)
-    {
-        if (i == selected_option)
-            print_text(STRING(SELECT_CURRENT_OPTION), 2, xOffset, LINE_BIG(i) + yOffset + i*2, COLOUR_WHITE, COLOUR_BLACK);
-
-        print_text(options[i], option_sizes[i], 2, CHARS(1) + xOffset, LINE_BIG(i) + yOffset + i*2, option_colours[i], COLOUR_BLACK);
-    } 
 }

@@ -4,252 +4,429 @@
  * @auth: James Farrelly (C24402114)
  */
 
-#include <stdlib.h>
+#include <stdint.h>
 
+#include <nucleo_f031k6/clock.h>
+
+#include <backdrop.h>
+#include <colours.h>
+#include <debug.h>
+#include <display.h>
+#include <enemy.h>
+#include <help_screen.h>
 #include <rand.h>
 #include <rooms.h>
-#include <colours.h>
-#include <display.h>
-#include <debug.h>
+#include <util.h>
 
-#include <notes.h>
+#include <images_data.h>
+
 #include <music.h>
 #include <music_tracks.h>
+#include <notes.h>
 
+#include <highscore.h>
+#include <infobox.h>
 #include <scenes.h>
 #include <strings.h>
-#include <infobox.h>
+
 #include <scenes/menu_scene.h>
+#include <game_config.h>
 
-#define NUM_OPTIONS_MODE_SELECT (sizeof(s_mode_select_options)/sizeof(char*))
+#define NUM_OPTIONS_MODE_SELECT (sizeof(s_mode_select_options) / sizeof(char *))
 
-#define MENU_STATE_HOME_MENU   0x0
+#define MENU_STATE_HOME_MENU 0x0
 #define MENU_STATE_MODE_SELECT 0x1
+#define MENU_STATE_HELP 0x2
 
-#define TITLE_SCALE       2
-#define PLAY_SCALE        2
+#define TITLE_SCALE 2
+#define PLAY_SCALE 2
+#define BEST_SCALE 1
 #define MODE_SELECT_SCALE 2
-#define MODE_DESC_SCALE   1
+#define MODE_DESC_SCALE 1
 
-#define TITLE_OFFSET_X CHARS(1)+10
-#define PLAY_OFFSET_X  CHARS(2)-(FONT_WIDTH/2)+4
+#define PLAY_CENTER_X                                                          \
+  ((PLAY_OFFSET_X) + TEXT_WIDTH(STR_MENU_PLAY_LEN, PLAY_SCALE) / 2)
 
-#define TITLE_TOP_OFFSET_Y           4
-#define TITLE_BOTTOM_OFFSET_Y        LINE_BIG(1) + TITLE_TOP_OFFSET_Y*2
-#define PLAY_OFFSET_Y                LINE_BIG(5)
+#define TITLE_OFFSET_X CHARS(1) + 10
+#define PLAY_OFFSET_X CHARS(2) - (FONT_WIDTH / 2) + 4
+
+#define TITLE_TOP_OFFSET_Y 4
+#define TITLE_BOTTOM_OFFSET_Y LINE_BIG(1) + TITLE_TOP_OFFSET_Y * 2
+#define PLAY_OFFSET_Y LINE_BIG(5)
+#define BEST_OFFSET_Y 110
 #define MODE_SELECT_OPTIONS_OFFSET_Y LINE_BIG(2)
-#define MODE_DESC_OFFSET_Y(x)        LINE_BIG(NUM_OPTIONS_MODE_SELECT+2) + LINE(1) + NUM_OPTIONS_MODE_SELECT+2 + (LINE(1) + 2)*x
 
-#define TITLE_INNER_W SCREEN_W-1
-#define TITLE_INNER_H LINE_BIG(2)+(TITLE_TOP_OFFSET_Y*2)+2
+#define TITLE_INNER_W SCREEN_W - 1
+#define TITLE_INNER_H LINE_BIG(2) + (TITLE_TOP_OFFSET_Y * 2) + 2
 
 #define TITLE_INNER_DIMENSIONS TITLE_INNER_W, TITLE_INNER_H
 
-#define MODE_SELECT_OPTION_EASY    0x0
-#define MODE_SELECT_OPTION_MEDIUM  0x1
-#define MODE_SELECT_OPTION_HARD    0x2
 #define MODE_SELECT_OPTION_ENDLESS 0x3
-#define MODE_SELECT_OPTION_RANDOM  0x4
-#define MODE_SELECT_OPTION_RETURN  0x5
+#define MODE_SELECT_OPTION_RANDOM 0x4
+#define MODE_SELECT_OPTION_RETURN 0x5
 
-static const char* s_mode_select_options[] = {
-    STR_MODE_SELECT_EASY, 
-    STR_MODE_SELECT_MEDIUM,
-    STR_MODE_SELECT_HARD, 
-    STR_MODE_SELECT_ENDLESS,
-    STR_MODE_SELECT_RANDOM,
-    STR_MODE_SELECT_RETURN
-};
+#define NUM_STARS (sizeof(s_stars) / sizeof(s_stars[0]))
+
+#define WALKER_Y 135
+#define SHADOW_GAP 22 /* how far the shadow is to the hero's left */
+#define SHADOW_Y (WALKER_Y + IMG_char_right_height - ENEMY_H) /* feet level */
+#define WALKER_MARGIN 4
+#define WALKER_MIN_X (WALKER_MARGIN + SHADOW_GAP)
+#define WALKER_MAX_X (SCREEN_W - IMG_char_right_width - WALKER_MARGIN)
+
+#define OPTION_ROW_HEIGHT 16
+#define OPTION_BAR_X 14
+#define OPTION_BAR_W 100
+#define TITLE_LINE_Y 18
+#define DESC_TOP_Y 125
+#define DESC_BOTTOM_Y 154
+#define DESC_LINE_Y(i) (131 + (i) * 11)
+
+#define HOME_TORCH_LEFT_X 10
+#define HOME_TORCH_RIGHT_X 111
+#define HOME_TORCH_Y 58
+#define FLOOR_Y 151
+#define FLOOR_H (SCREEN_H - FLOOR_Y)
+
+#define PILLAR_W 11
+#define PILLAR_Y 22
+#define PILLAR_H 100
+#define MODE_TORCH_INSET 2
+#define MODE_TORCH_Y 56
+
+#define HELP_HINT_SCALE 1
+#define HELP_HINT_Y 121
+#define HELP_HINT_COLOUR COLOUR_SILVER
+
+static const char *s_mode_select_options[] = {
+    STR_MODE_SELECT_EASY,    STR_MODE_SELECT_MEDIUM, STR_MODE_SELECT_HARD,
+    STR_MODE_SELECT_ENDLESS, STR_MODE_SELECT_RANDOM, STR_MODE_SELECT_RETURN};
 static const uint8_t s_mode_select_option_sizes[] = {
-    STR_MODE_SELECT_EASY_LEN, 
-    STR_MODE_SELECT_MEDIUM_LEN,
-    STR_MODE_SELECT_HARD_LEN, 
-    STR_MODE_SELECT_ENDLESS_LEN, 
-    STR_MODE_SELECT_RANDOM_LEN,
-    STR_MODE_SELECT_RETURN_LEN
-};
-static const uint16_t s_mode_select_option_colours[] = { 
-    COLOUR_LIME, 
-    COLOUR_YELLOW, 
-    COLOUR_RED, 
-    COLOUR_ORANGE,
-    COLOUR_CYAN, 
-    COLOUR_WHITE
-};
+    STR_MODE_SELECT_EASY_LEN,   STR_MODE_SELECT_MEDIUM_LEN,
+    STR_MODE_SELECT_HARD_LEN,   STR_MODE_SELECT_ENDLESS_LEN,
+    STR_MODE_SELECT_RANDOM_LEN, STR_MODE_SELECT_RETURN_LEN};
+static const uint16_t s_mode_select_option_colours[] = {
+    COLOUR_LIME,   COLOUR_YELLOW, COLOUR_RED,
+    COLOUR_ORANGE, COLOUR_CYAN,   COLOUR_WHITE};
 
-static const uint8_t s_mode_values[3][3] =
-{
-    // coins%, time, num coins
-    {65, 120, 10}, // Easy
-    {45, 120, 15}, // Medium
-    {20, 60, 15}   // Hard
-};
+static const uint8_t s_mode_values[3][3] = {
+    /* coin chance %, time limit s, coin target */
+    {EASY_COIN_PERCENT, EASY_TIME_S, EASY_COIN_TARGET},
+    {MEDIUM_COIN_PERCENT, MEDIUM_TIME_S, MEDIUM_COIN_TARGET},
+    {HARD_COIN_PERCENT, HARD_TIME_S, HARD_COIN_TARGET}};
 
 SCENE_GET_DEF(menu);
 static uint8_t s_state = MENU_STATE_HOME_MENU;
 static uint8_t s_selected_option = 0;
 
-static void SCENE_F(menu, s_render)()
-{
-    fill_rect(0, 0, SCREEN_W, SCREEN_H, 0x0000);
+typedef struct {
+  const char *text;
+  uint8_t len;
+} desc_line_t;
 
-    switch (s_state)
-    {
-    case MENU_STATE_HOME_MENU:
-        draw_rect(0, 0, TITLE_INNER_DIMENSIONS, COLOUR_WHITE);
+static const desc_line_t s_mode_descs[NUM_OPTIONS_MODE_SELECT][2] = {
+    {{STRING(DESC_LOTS_OF_COINS)}, {STRING(DESC_LOTS_OF_TIME)}},
+    {{STRING(DESC_REDUCED_COINS)}, {STRING(DESC_LOTS_OF_TIME)}},
+    {{STRING(DESC_REDUCED_COINS)}, {STRING(DESC_REDUCED_TIME)}},
+    {{STRING(DESC_REDUCED_COINS)}, {STRING(DESC_NO_TIME_LIMIT)}},
+    {{STRING(DESC_RANDOM_COINS)}, {STRING(DESC_RANDOM_TIME_LIMIT)}},
+    {{STRING(DESC_RETURN_TO_MENU)}},
+};
 
-        print_text(STRING(MENU_TITLE_TOP), TITLE_SCALE, TITLE_OFFSET_X, TITLE_TOP_OFFSET_Y, COLOUR_RED, COLOUR_BLACK);
-        print_text(STRING(MENU_TITLE_BOTTOM), TITLE_SCALE, TITLE_OFFSET_X, TITLE_BOTTOM_OFFSET_Y, COLOUR_WHITE, COLOUR_BLACK);
+/* x, y positions in the empty parts of the home menu */
+static const uint8_t s_stars[][2] = {
+    {12, 44},  {47, 52},   {88, 46},  {115, 44},  {28, 63},  {72, 58},
+    {8, 92},   {57, 99},   {101, 90}, {118, 104}, {34, 105}, {18, 128},
+    {66, 134}, {110, 125}, {12, 124}, {91, 130},  {98, 121}, {120, 132}};
 
-        print_text(STRING(MENU_PLAY), PLAY_SCALE, PLAY_OFFSET_X, PLAY_OFFSET_Y, COLOUR_WHITE, COLOUR_BLACK);
+/* off -> dim -> bright -> dim */
+static const uint16_t s_star_colours[] = {COLOUR_BLACK, STAR_DIM_COLOUR,
+                                          COLOUR_WHITE, STAR_DIM_COLOUR};
+static uint8_t s_star_phase[NUM_STARS];
 
-        break;
-    case MENU_STATE_MODE_SELECT:
-        print_text(STRING(MODE_SELECT_TITLE), MODE_SELECT_SCALE, 0, 0, COLOUR_WHITE, COLOUR_BLACK);
-        render_options(s_mode_select_options, s_mode_select_option_sizes, s_mode_select_option_colours, NUM_OPTIONS_MODE_SELECT, s_selected_option, 0x0, MODE_SELECT_OPTIONS_OFFSET_Y);
+static void s_render_best(void) {
+  uint16_t best = highscore_get();
 
-        switch (s_selected_option)
-        {
-        case MODE_SELECT_OPTION_EASY: // Easy
-            print_text(STRING(DESC_LOTS_OF_COINS), MODE_DESC_SCALE, 0, MODE_DESC_OFFSET_Y(0), COLOUR_WHITE, COLOUR_BLACK);
-            print_text(STRING(DESC_LOTS_OF_TIME), MODE_DESC_SCALE, 0, MODE_DESC_OFFSET_Y(1), COLOUR_WHITE, COLOUR_BLACK);
+  /* label + one space + digits */
+  uint8_t len = STR_MENU_BEST_LEN + 1 + digit_count(best);
+  uint8_t x = PLAY_CENTER_X - TEXT_WIDTH(len, BEST_SCALE) / 2;
+  uint8_t value_x = x + (STR_MENU_BEST_LEN + 1) * (FONT_WIDTH * BEST_SCALE + 2);
 
-            break;
-        case MODE_SELECT_OPTION_MEDIUM: // Medium
-            print_text(STRING(DESC_REDUCED_COINS), MODE_DESC_SCALE, 0, MODE_DESC_OFFSET_Y(0), COLOUR_WHITE, COLOUR_BLACK);
-            print_text(STRING(DESC_LOTS_OF_TIME), MODE_DESC_SCALE, 0, MODE_DESC_OFFSET_Y(1), COLOUR_WHITE, COLOUR_BLACK);
-
-            break;
-        case MODE_SELECT_OPTION_HARD: // Hard
-            print_text(STRING(DESC_REDUCED_COINS), MODE_DESC_SCALE, 0, MODE_DESC_OFFSET_Y(0), COLOUR_WHITE, COLOUR_BLACK);
-            print_text(STRING(DESC_REDUCED_TIME), MODE_DESC_SCALE, 0, MODE_DESC_OFFSET_Y(1), COLOUR_WHITE, COLOUR_BLACK);
-
-            break;
-        case MODE_SELECT_OPTION_ENDLESS: // Endless
-            print_text(STRING(DESC_REDUCED_COINS), MODE_DESC_SCALE, 0, MODE_DESC_OFFSET_Y(0), COLOUR_WHITE, COLOUR_BLACK);
-            print_text(STRING(DESC_NO_TIME_LIMIT), MODE_DESC_SCALE, 0, MODE_DESC_OFFSET_Y(1), COLOUR_WHITE, COLOUR_BLACK);
-
-            break;
-        case MODE_SELECT_OPTION_RANDOM: // Random
-            print_text(STRING(DESC_RANDOM_COINS), MODE_DESC_SCALE, 0, MODE_DESC_OFFSET_Y(0), COLOUR_WHITE, COLOUR_BLACK);
-            print_text(STRING(DESC_RANDOM_TIME_LIMIT), MODE_DESC_SCALE, 0, MODE_DESC_OFFSET_Y(1), COLOUR_WHITE, COLOUR_BLACK);
-            
-            break;
-        case MODE_SELECT_OPTION_RETURN: // Return
-            print_text(STRING(DESC_RETURN_TO_MENU), MODE_DESC_SCALE, 0, MODE_DESC_OFFSET_Y(0), COLOUR_WHITE, COLOUR_BLACK);
-
-            break;
-        }
-
-        break;
-    default:
-        break;
-    }
+  print_text(STRING(MENU_BEST), BEST_SCALE, x, BEST_OFFSET_Y, COLOUR_GOLD,
+             COLOUR_BLACK);
+  print_number(best, BEST_SCALE, value_x, BEST_OFFSET_Y, COLOUR_GOLD,
+               COLOUR_BLACK);
 }
 
-void SCENE_F(menu, on_change)()
-{
-    DBG_INFO("Menu scene activated");
-    s_selected_option = 0;
+static void s_draw_mode_option(uint8_t i) {
+  bool selected = (i == s_selected_option);
+  uint16_t colour = s_mode_select_option_colours[i];
+  uint16_t bg = selected ? colour : COLOUR_BLACK;
+  uint8_t y = MODE_SELECT_OPTIONS_OFFSET_Y + i * OPTION_ROW_HEIGHT;
+  uint8_t len = s_mode_select_option_sizes[i];
+
+  fill_rect(OPTION_BAR_X, y - 1, OPTION_BAR_W, OPTION_ROW_HEIGHT, bg);
+  print_text(s_mode_select_options[i], len, MODE_SELECT_SCALE,
+             CENTER_X(len, MODE_SELECT_SCALE), y,
+             selected ? COLOUR_BLACK : colour, bg);
+}
+
+static void s_render_mode_desc(void) {
+  uint16_t colour = s_mode_select_option_colours[s_selected_option];
+
+  fill_rect(0, DESC_TOP_Y, SCREEN_W, 1, colour);
+  fill_rect(0, DESC_BOTTOM_Y, SCREEN_W, 1, colour);
+
+  for (uint8_t i = 0; i < 2; i++) {
+    const desc_line_t *line = &s_mode_descs[s_selected_option][i];
+
+    fill_rect(0, DESC_LINE_Y(i), SCREEN_W, FONT_HEIGHT, COLOUR_BLACK);
+
+    if (line->text)
+      print_text(line->text, line->len, MODE_DESC_SCALE,
+                 CENTER_X(line->len, MODE_DESC_SCALE), DESC_LINE_Y(i),
+                 COLOUR_WHITE, COLOUR_BLACK);
+  }
+}
+
+static void s_draw_star(uint8_t i) {
+  put_pixel(s_stars[i][0], s_stars[i][1], s_star_colours[s_star_phase[i]]);
+}
+
+static void s_init_stars(void) {
+  for (uint8_t i = 0; i < NUM_STARS; i++) {
+    s_star_phase[i] = sys_rand(0, 4);
+    s_draw_star(i);
+  }
+}
+
+static void s_step_stars(void) {
+  static uint32_t last_ms = 0;
+
+  if (nucleo_f031k6_millis - last_ms < STAR_INTERVAL_MS)
+    return;
+  last_ms = nucleo_f031k6_millis;
+
+  uint8_t i = sys_rand(0, NUM_STARS);
+  s_star_phase[i] = (s_star_phase[i] + 1) & 3;
+  s_draw_star(i);
+}
+
+static void s_step_play_blink(void) {
+  static bool visible = true;
+  bool show = (nucleo_f031k6_millis / PLAY_BLINK_MS) % 2 == 0;
+
+  if (show == visible)
+    return;
+  visible = show;
+
+  print_text(STRING(MENU_PLAY), PLAY_SCALE, PLAY_OFFSET_X, PLAY_OFFSET_Y,
+             show ? COLOUR_WHITE : COLOUR_BLACK, COLOUR_BLACK);
+}
+
+static void s_step_walker(void) {
+  static uint32_t last_ms = 0;
+  static uint8_t x = WALKER_MIN_X;
+  static bool left = false;
+
+  if (nucleo_f031k6_millis - last_ms < WALK_INTERVAL_MS)
+    return;
+  last_ms = nucleo_f031k6_millis;
+
+  if (x >= WALKER_MAX_X)
+    left = true;
+  else if (x <= WALKER_MIN_X)
+    left = false;
+
+  /* erase the columns being left behind */
+  fill_rect(left ? x + IMG_char_right_width - 1 : x, WALKER_Y, 1,
+            IMG_char_right_height, COLOUR_BLACK);
+  fill_rect(left ? x - SHADOW_GAP + ENEMY_W - 1 : x - SHADOW_GAP, SHADOW_Y, 1,
+            ENEMY_H, COLOUR_BLACK);
+
+  x += left ? -1 : 1;
+
+  const uint16_t *frame =
+      (x / WALK_STRIDE) % 2 ? IMG_char_right_mov_rows : IMG_char_right_rows;
+
+  put_image(x, WALKER_Y, IMG_char_right_width, IMG_char_right_height, frame,
+            left ? ORIENTATION_HORIZONTAL : 0);
+
+  /* it looks right, at the hero, even while running away */
+  draw_shadow(x - SHADOW_GAP, SHADOW_Y, false, 1, 0);
+}
+
+static void SCENE_F(menu, s_render)() {
+  fill_rect(0, 0, SCREEN_W, SCREEN_H, 0x0000);
+
+  switch (s_state) {
+  case MENU_STATE_HOME_MENU:
+    draw_rect(0, 0, TITLE_INNER_DIMENSIONS, COLOUR_WHITE);
+
+    print_text(STRING(MENU_TITLE_TOP), TITLE_SCALE, TITLE_OFFSET_X,
+               TITLE_TOP_OFFSET_Y, COLOUR_RED, COLOUR_BLACK);
+    print_text(STRING(MENU_TITLE_BOTTOM), TITLE_SCALE, TITLE_OFFSET_X,
+               TITLE_BOTTOM_OFFSET_Y, COLOUR_WHITE, COLOUR_BLACK);
+
+    print_text(STRING(MENU_PLAY), PLAY_SCALE, PLAY_OFFSET_X, PLAY_OFFSET_Y,
+               COLOUR_WHITE, COLOUR_BLACK);
+
+    print_text(STRING(MENU_HELP), HELP_HINT_SCALE,
+               CENTER_X(STR_MENU_HELP_LEN, HELP_HINT_SCALE), HELP_HINT_Y,
+               HELP_HINT_COLOUR, COLOUR_BLACK);
+
+    s_render_best();
+    s_init_stars();
+
+    draw_torches(HOME_TORCH_LEFT_X, HOME_TORCH_RIGHT_X, HOME_TORCH_Y);
+    draw_bricks(0, FLOOR_Y, SCREEN_W, FLOOR_H);
+
+    break;
+  case MENU_STATE_MODE_SELECT:
+    print_text(STRING(MODE_SELECT_TITLE), MODE_SELECT_SCALE,
+               CENTER_X(STR_MODE_SELECT_TITLE_LEN, MODE_SELECT_SCALE), 0,
+               COLOUR_WHITE, COLOUR_BLACK);
+    fill_rect(OPTION_BAR_X, TITLE_LINE_Y, OPTION_BAR_W, 1, COLOUR_WHITE);
+
+    for (uint8_t i = 0; i < NUM_OPTIONS_MODE_SELECT; i++)
+      s_draw_mode_option(i);
+
+    s_render_mode_desc();
+
+    draw_bricks(0, PILLAR_Y, PILLAR_W, PILLAR_H);
+    draw_bricks(SCREEN_W - PILLAR_W, PILLAR_Y, PILLAR_W, PILLAR_H);
+    draw_torches(MODE_TORCH_INSET, SCREEN_W - PILLAR_W + MODE_TORCH_INSET,
+                 MODE_TORCH_Y);
+
+    break;
+
+    break;
+  default:
+    break;
+  }
+}
+
+static void SCENE_F(menu, on_change)() {
+  DBG_INFO("Menu scene activated");
+  s_selected_option = 0;
+
+  set_music_tempo_by_time(0); // Reset music tempo to the beginning of the track
+  play_music(get_menu_music());
+
+  SCENE_F(menu, s_render)();
+}
+
+static void home_menu_on_click() {
+  DBG_INFO("Navigating to mode select");
+  play_sound_effect(SELECT_SOUND_NOTE, SELECT_SOUND_MS);
+
+  s_state = MENU_STATE_MODE_SELECT;
+  s_selected_option = 0;
+
+  play_music(get_mode_select_music());
+
+  SCENE_F(menu, s_render)();
+}
+
+static void mode_select_on_click() {
+  play_sound_effect(START_SOUND_NOTE, START_SOUND_MS);
+  set_music_theme((music_theme_t)s_selected_option);
+
+  switch (s_selected_option) {
+  case MODE_SELECT_OPTION_ENDLESS:
+    DBG_INFO("Starting game in Endless mode");
+    s_state = MENU_STATE_HOME_MENU;
+
+    set_coin_generation_chance(ENDLESS_COIN_PERCENT);
+    set_infobox_start_time(0);
+    set_infobox_coins(0);
+    set_enemy_difficulty(ENEMY_ENDLESS);
+
+    change_scene(SCENE(game));
+
+    break;
+  case MODE_SELECT_OPTION_RANDOM:
+    DBG_INFO("Starting game in Random mode");
+    s_state = MENU_STATE_HOME_MENU;
+
+    set_coin_generation_chance(
+        sys_rand(RANDOM_COIN_PERCENT_MIN, RANDOM_COIN_PERCENT_MAX + 1));
+    set_infobox_start_time(
+        sys_rand(RANDOM_TIME_S_MIN, RANDOM_TIME_S_MAX + 1));
+    set_infobox_coins(
+        sys_rand(RANDOM_COIN_TARGET_MIN, RANDOM_COIN_TARGET_MAX + 1));
+    set_enemy_difficulty((enemy_difficulty_t)sys_rand(0, 3));
+
+    change_scene(SCENE(game));
+
+    break;
+  case MODE_SELECT_OPTION_RETURN: // Return
+    DBG_INFO("Returning to home menu");
+    s_state = MENU_STATE_HOME_MENU;
 
     play_music(get_menu_music());
 
-    SCENE_F(menu, s_render)();
-}
-
-static void home_menu_on_click()
-{
-    DBG_INFO("Navigating to mode select");
-    play_sound_effect(G5, 100);
-
-    s_state = MENU_STATE_MODE_SELECT;
     s_selected_option = 0;
-
-    play_music(get_mode_select_music());
-
     SCENE_F(menu, s_render)();
+
+    break;
+  default:
+    DBG_INFO("Starting game in preset mode %d", s_selected_option);
+    s_state = MENU_STATE_HOME_MENU;
+
+    const uint8_t *mode_values = s_mode_values[s_selected_option];
+
+    set_coin_generation_chance(mode_values[0]);
+    set_infobox_start_time(mode_values[1]);
+    set_infobox_coins(mode_values[2]);
+    set_enemy_difficulty((enemy_difficulty_t)s_selected_option);
+
+    change_scene(SCENE(game));
+
+    break;
+  }
 }
 
-static void mode_select_on_click()
-{
-    play_sound_effect(C5, 500); 
+static void SCENE_F(menu, step)(const input_status *const input) {
+  switch (s_state) {
+  case MENU_STATE_HOME_MENU:
+    s_step_stars();
+    s_step_play_blink();
+    s_step_walker();
+    step_torches();
 
-    switch (s_selected_option)
-    {
-    case MODE_SELECT_OPTION_ENDLESS:
-        DBG_INFO("Starting game in Endless mode");
-        s_state = MENU_STATE_HOME_MENU;
+    if (input->trigger & BUTTON_ENTER)
+      home_menu_on_click();
 
-        set_coin_generation_chance(25);
-        set_infobox_start_time(0);
-        set_infobox_coins(0);
-
-        change_scene(SCENE(game));
-
-        break;
-    case MODE_SELECT_OPTION_RANDOM:
-        DBG_INFO("Starting game in Random mode");
-        s_state = MENU_STATE_HOME_MENU;
-
-        set_coin_generation_chance(sys_rand(5, 41));
-        set_infobox_start_time(sys_rand(15, 60*5));
-        set_infobox_coins(sys_rand(1, 51));
-
-        change_scene(SCENE(game));
-
-        break;
-    case MODE_SELECT_OPTION_RETURN: // Return
-        DBG_INFO("Returning to home menu");
-        s_state = MENU_STATE_HOME_MENU;
-
-        play_music(get_menu_music());
-
-        s_selected_option = 0;
-        SCENE_F(menu, s_render)();
-
-        break;
-    default:
-        DBG_INFO("Starting game in preset mode %d", s_selected_option);
-        s_state = MENU_STATE_HOME_MENU;
-
-        const uint8_t* mode_values = s_mode_values[s_selected_option];
-
-        set_coin_generation_chance(mode_values[0]);
-        set_infobox_start_time(mode_values[1]);
-        set_infobox_coins(mode_values[2]);
-
-        change_scene(SCENE(game));
-
-        break;
+    if (input->trigger & BUTTON_DOWN) {
+      s_state = MENU_STATE_HELP;
+      draw_help_screen();
     }
-}
 
-void SCENE_F(menu, step)(const input_status* const input)
-{
-    switch (s_state)
-    {
-    case MENU_STATE_HOME_MENU:
-        if (input->trigger & BUTTON_ENTER)
-            home_menu_on_click();
+    break;
+  case MENU_STATE_MODE_SELECT: {
+    step_torches();
 
-        break;
-    case MENU_STATE_MODE_SELECT:
-        if (step_options(input, NUM_OPTIONS_MODE_SELECT, &s_selected_option))
-            s_render_menu_scene();
+    uint8_t previous = s_selected_option;
 
-        if (input->trigger & BUTTON_ENTER)
-            mode_select_on_click();
-
-        break;
-    default:
-        break;
+    if (step_options(input, NUM_OPTIONS_MODE_SELECT, &s_selected_option)) {
+      s_draw_mode_option(previous);
+      s_draw_mode_option(s_selected_option);
+      s_render_mode_desc();
     }
-}
 
-void SCENE_F(menu, init)(void) 
-{
-    DBG_INFO("Initializing menu scene");
-    s_menu_scene = (scene*)malloc(sizeof(scene));
-    s_menu_scene->on_change = SCENE_F(menu, on_change);
-    s_menu_scene->step = SCENE_F(menu, step);
+    if (input->trigger & BUTTON_ENTER)
+      mode_select_on_click();
+
+    break;
+  }
+  case MENU_STATE_HELP:
+    if (input->trigger & BUTTON_ENTER) {
+      s_state = MENU_STATE_HOME_MENU;
+      SCENE_F(menu, s_render)();
+    }
+    break;
+  default:
+    break;
+  }
 }

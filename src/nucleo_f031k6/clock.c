@@ -6,66 +6,49 @@
 
 #include <nucleo_f031k6/clock.h>
 #include <nucleo_f031k6/common.h>
-#include <debug.h>
+
+volatile uint32_t nucleo_f031k6_millis = 0;
 
 void init_nucleo_f031k6_systick(void)
 {
-    SysTick->LOAD = 48000;
+    SysTick->LOAD = 48000 - 1;   /* counts LOAD + 1 cycles */
+    SysTick->VAL = 0;
     SysTick->CTRL = 0x7;
-    SysTick->VAL = 10;
 
     __asm(" cpsie i ");
 }
 
-uint32_t nucleo_f031k6_millis = 0;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wmissing-prototypes" // Ignore missing prototypes for SysTick_Handler as it is defined by the CMSIS library
 void SysTick_Handler(void)
 {
-    nucleo_f031k6_millis++;   
+    nucleo_f031k6_millis++;
+}
+#pragma clang diagnostic pop
+
+void nucleo_f031k6_delay(uint32_t ms)
+{
+    uint32_t start = nucleo_f031k6_millis;
+
+    /* subtraction can't miss the end time, and survives wraparound */
+    while (nucleo_f031k6_millis - start < ms)
+        __asm(" wfi ");
 }
 
-void nucleo_f031k6_delay(volatile uint32_t ms)
+void init_nucleo_f031k6_pll(void)
 {
-    uint32_t end_time = ms + nucleo_f031k6_millis;
+    RCC->CR &= ~RCC_CR_PLLON;
+    while (RCC->CR & RCC_CR_PLLRDY);
 
-	while(nucleo_f031k6_millis != end_time)
-	    __asm(" wfi "); // sleep
-}
+    /* one flash wait state (needed above 24 MHz), prefetch on */
+    FLASH->ACR = (FLASH->ACR & ~0x7u) | FLASH_ACR_PRFTBE | 1u;
 
-void init_nucleo_f031k6_pll(void) 
-{
-  // This is potentially a dangerous function as it could
-  // result in a system with an invalid clock signal - result: a stuck system
-  // Set the PLL up
-  // First ensure PLL is disabled
-  RCC->CR &= ~RCC_CR_PLLON;
-  while (RCC->CR & RCC_CR_PLLRDY); // wait for PLL ready to be cleared
+    /* HSI/2 (4 MHz) x 12 = 48 MHz */
+    RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_PLLMUL) | RCC_CFGR_PLLMUL12;
 
-  // Warning here: if system clock is greater than 24MHz then wait-state(s) need
-  // to be inserted into Flash memory interface
+    RCC->CR |= RCC_CR_PLLON;
+    while (!(RCC->CR & RCC_CR_PLLRDY));
 
-  FLASH->ACR |= FLASH_ACR_LATENCY;
-  FLASH->ACR &= ~(FLASH_ACR_LATENCY1 |
-                  FLASH_ACR_LATENCY2); // Clear bits 1 and 2 for latency
-  // Turn on FLASH prefetch buffer
-  FLASH->ACR |= FLASH_ACR_PRFTBE;
-  // set PLL multiplier to 12 (yielding 48MHz)
-  RCC->CFGR &= ~(RCC_CFGR_PLLMUL); // Clear PLL mul
-  RCC->CFGR |= RCC_CFGR_PLLMUL_3 | RCC_CFGR_PLLMUL_1;
-
-  // Need to limit ADC clock to below 14MHz so will change ADC prescaler to 4
-  RCC->CFGR |= RCC_CFGR_ADCPRE;
-
-  // and turn the PLL back on again
-  RCC->CR |= RCC_CR_PLLON;
-  // set PLL as system clock source
-  RCC->CFGR |= RCC_CFGR_SW_PLL;
-}
-
-void init_nucleo_f031k6_hsi16(void) 
-{
-  RCC->CR &= ~RCC_CR_PLLON;
-  RCC->CR |= RCC_CR_HSION;
-  while (0 == (RCC->CR & RCC_CR_HSIRDY)); // Wait for ready
-
-  RCC->CFGR |= RCC_CFGR_SW_HSI;
+    RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_SW) | RCC_CFGR_SW_PLL;
+    while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL);
 }

@@ -1,393 +1,554 @@
 /**
  * @file: rooms.c
- * @desc: Room system implementation - procedural generation and collision detection
+ * @desc: Room system implementation - each floor is a fixed maze of rooms
  * @auth: James Farrelly (C24402114)
  */
 
-#include <stdint.h>
-#include <stdlib.h>
-#include <memory.h>
+#include <nucleo_f031k6/clock.h>
 
-#include <notes.h>
-#include <music.h>
 #include <debug.h>
+#include <music.h>
+#include <music_tracks.h>
+#include <notes.h>
 
-#include <rand.h>
-#include <rooms.h>
-#include <util.h>
-#include <scenes.h>
-#include <font5x7.h>
+#include <backdrop.h>
+#include <fx.h>
+
+#include <character.h>
 #include <colours.h>
 #include <display.h>
-#include <infobox.h>
-#include <character.h>
+#include <enemy.h>
+#include <font5x7.h>
 #include <images_data.h>
+#include <infobox.h>
+#include <items.h>
+#include <rand.h>
+#include <rooms.h>
+#include <scenes.h>
+#include <status.h>
+#include <util.h>
+#include <game_config.h>
 
-/* Maximum number of rooms that can be generated */
-#define MAX_NUM_ROOMS 5
+/* floor layout */
+#define MAP_START (MAP_SIZE / 2)
 
-/* Room tile state values */
-#define ROOM_TILE_STATE_WALL 0x0    /* Impassable wall tile */
-#define ROOM_TILE_STATE_HALL 0x1    /* Walkable hallway tile */
-#define ROOM_TILE_STATE_TRAN 0x2    /* Transition point to another room */
-#define ROOM_TILE_STATE_COIN 0x3    /* Collectible coin tile */
+#define ROOM_STRIDE 8
+#define ROOM_ID(x, y) (uint8_t)(((y) << 3) | (x))
+#define ROOM_COL(id) ((id) & (ROOM_STRIDE - 1))
+#define ROOM_ROW(id) ((id) >> 3)
 
-#define TRANS_W 1
-#define TRANS_H 42
+/* a room is a 3x3 grid of tiles */
+#define TILE 42
+#define ROOM_TILES 3
+#define ROOM_PIXELS (ROOM_TILES * TILE)
 
-#define COIN_R      8
-#define COIN_X      (SCREEN_W/2)-(COIN_R/2)
-#define COIN_Y      (SCREEN_H/2)-(COIN_R*2)
-#define COIN_COLOUR COLOUR_GOLD
+#define COIN_R 8
+#define COIN_X ((SCREEN_W / 2) - (COIN_R / 2))
+#define COIN_Y ((SCREEN_H / 2) - (COIN_R * 2))
 
-#define TRANS_POINT_TOP    0
-#define TRANS_POINT_LEFT   1
-#define TRANS_POINT_RIGHT  2
-#define TRANS_POINT_BOTTOM 3
+#define ROOM_TORCH_LEFT_X 17
+#define ROOM_TORCH_RIGHT_X 104
+#define ROOM_TORCH_Y 22 /* below the minimap */
 
-#define TRANS_COORDINATES_TOP    s_trans_coordinates[0][1]
-#define TRANS_COORDINATES_LEFT   s_trans_coordinates[1][0]
-#define TRANS_COORDINATES_RIGHT  s_trans_coordinates[1][2]
-#define TRANS_COORDINATES_BOTTOM s_trans_coordinates[2][1]
+/* minimap, on the top right wall */
+#define MAP_CELL 2
+#define MAP_PITCH (MAP_CELL + 1)
+#define MAP_PIXELS (MAP_SIZE * MAP_PITCH - 1)
+#define MAP_PAD 2 /* 1 px black gap, then 1 px border */
+#define MAP_PANEL (MAP_PIXELS + 2 * MAP_PAD)
+#define MAP_X (ROOM_PIXELS - MAP_PANEL - 1 + MAP_PAD)
+#define MAP_Y MAP_PAD
 
-static const room_structure_t s_default_room_template = 
-{
-    // # ▲ #
-    // ◀   ▶
-    // # ▼ #
-    {ROOM_TILE_STATE_WALL, ROOM_TILE_STATE_TRAN, ROOM_TILE_STATE_WALL},
-    {ROOM_TILE_STATE_TRAN, ROOM_TILE_STATE_HALL, ROOM_TILE_STATE_TRAN},
-    {ROOM_TILE_STATE_WALL, ROOM_TILE_STATE_TRAN, ROOM_TILE_STATE_WALL}
-};
+/* the exit and key sit in the middle of their rooms */
+#define CENTRE_X 52
+#define CENTRE_Y 56
+#define CENTRE_SIZE 16
+#define CENTRE_SCALE 2
+#define KEY_HUD_X 97 /* bottom right wall */
+#define KEY_HUD_Y 97
+#define BANNER_X 23
+#define BANNER_NUMBER_X 95
+#define BANNER_Y 56
 
-// All possible walls
-static const coordinate_set_2x2_t s_wall_coordinates[ROOM_SIZE_X][ROOM_SIZE_Y] = 
-{
-    // ####
-    // #  #
-    // ####
-    {{0x00, 0x00}, {0x2A, 0x00}, {0x54, 0x00}},
-    {{0x00, 0x2A}, {0x00, 0x00}, {0x54, 0x2A}},
-    {{0x00, 0x54}, {0x2A, 0x54}, {0x54, 0x54}}
-};
+#define BIT(n) (uint8_t)(1u << (n))
 
-// All possibles transitions
-static const coordinate_set_2x2_t s_trans_coordinates[ROOM_SIZE_X][ROOM_SIZE_Y] = 
-{
-    //   ▲
-    // ◀   ▶
-    //   ▼ 
-    {{0x00, 0x00}, {0x2A, 0x00}, {0x00, 0x00}},
-    {{0x00, 0x2A}, {0x00, 0x00}, {0x7E, 0x2A}},
-    {{0x00, 0x00}, {0x2A, 0x7E}, {0x00, 0x00}}
-};
+typedef struct area {
+  uint8_t x, y, w, h;
+} area_t;
 
-static const uint8_t s_complement_transition_indices[4] = {TRANS_POINT_BOTTOM, TRANS_POINT_RIGHT, TRANS_POINT_LEFT, TRANS_POINT_TOP};
-static const coordinate_set_2x2_t s_transition_index_to_room_structure_indices[4] = {{0, 1}, {1, 0}, {1, 2}, {2, 1}};
-static const coordinate_set_2x2_t s_transition_point_dimensions[2] = {{TRANS_H, TRANS_W}, {TRANS_W, TRANS_H}};
+static const area_t s_corners[] = {{0, 0, TILE, TILE},
+                                   {2 * TILE, 0, TILE, TILE},
+                                   {0, 2 * TILE, TILE, TILE},
+                                   {2 * TILE, 2 * TILE, TILE, TILE}};
 
-static room* s_rooms[MAX_NUM_ROOMS] = {0};
-static uint8_t s_room_index = 0;
-static uint8_t s_room_count = 1;
+/* indexed by side: the arm, which is a wall when that side is closed */
+static const area_t s_arms[SIDE_COUNT] = {{TILE, 0, TILE, TILE},
+                                          {0, TILE, TILE, TILE},
+                                          {2 * TILE, TILE, TILE, TILE},
+                                          {TILE, 2 * TILE, TILE, TILE}};
+
+/* indexed by side: the line that takes you to the next room */
+static const area_t s_doors[SIDE_COUNT] = {{TILE, 0, TILE, 1},
+                                           {0, TILE, 1, TILE},
+                                           {ROOM_PIXELS, TILE, 1, TILE},
+                                           {TILE, ROOM_PIXELS, TILE, 1}};
+
+/* one bit per room, one byte per row */
+static uint8_t s_open_north[MAP_SIZE];
+static uint8_t s_open_west[MAP_SIZE];
+static uint8_t s_coins[MAP_SIZE];
+static uint8_t s_visited[MAP_SIZE];
+
+static uint8_t s_x, s_y; /* current room */
+static uint8_t s_floor = 1;
 static uint8_t s_coin_chance = 0;
+static uint8_t s_exit_room, s_key_room;
+static bool s_has_key = false;
 
-static uint8_t get_transition_index_by_coordinates(coordinate_set_2x2_t coords)
-{
-    if (coords.x == TRANS_COORDINATES_TOP.x && coords.y == TRANS_COORDINATES_TOP.y) return TRANS_POINT_TOP;
-    if (coords.x == TRANS_COORDINATES_LEFT.x && coords.y == TRANS_COORDINATES_LEFT.y) return TRANS_POINT_LEFT;
-    if (coords.x == TRANS_COORDINATES_RIGHT.x && coords.y == TRANS_COORDINATES_RIGHT.y) return TRANS_POINT_RIGHT;
-    if (coords.x == TRANS_COORDINATES_BOTTOM.x && coords.y == TRANS_COORDINATES_BOTTOM.y) return TRANS_POINT_BOTTOM;
+static const uint8_t s_key_icon[] = {0x38, 0x44, 0x44, 0x38,
+                                     0x10, 0x18, 0x10, 0x18};
+static const uint8_t s_locked_icon[] = {0xff, 0xa5, 0xa5, 0xff,
+                                        0xa5, 0xa5, 0xff, 0xff};
+static const uint8_t s_stairs_icon[] = {0xc0, 0xc0, 0xf0, 0xf0,
+                                        0xfc, 0xfc, 0xff, 0xff};
 
-    return TRANS_POINT_TOP;
+static bool s_is_open_at(uint8_t x, uint8_t y, uint8_t side) {
+  switch (side) {
+  case SIDE_TOP:
+    return s_open_north[y] & BIT(x);
+  case SIDE_LEFT:
+    return s_open_west[y] & BIT(x);
+  case SIDE_RIGHT:
+    return x + 1 < MAP_SIZE && (s_open_west[y] & BIT(x + 1));
+  default:
+    return y + 1 < MAP_SIZE && (s_open_north[y + 1] & BIT(x));
+  }
 }
 
-static coordinate_set_2x2_t get_transition_dimensions_by_transition_index(uint8_t idx)
-{
-    if (idx == 0 || idx == 3) return s_transition_point_dimensions[0];
+static bool s_is_open(uint8_t side) { return s_is_open_at(s_x, s_y, side); }
 
-    return s_transition_point_dimensions[1];
+uint8_t get_player_room(void) { return ROOM_ID(s_x, s_y); }
+
+uint8_t get_floor(void) { return s_floor; }
+
+uint8_t pick_far_room(void) {
+  uint8_t x, y;
+  int8_t dx, dy;
+
+  do {
+    x = sys_rand(0, MAP_SIZE);
+    y = sys_rand(0, MAP_SIZE);
+    dx = x - s_x;
+    dy = y - s_y;
+  } while ((dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy) < SPAWN_DISTANCE);
+
+  return ROOM_ID(x, y);
 }
 
-void render_current_room()
-{
-    fill_rect(0, 0, SCREEN_W, SCREEN_W, COLOUR_BLACK); // Clear
+uint8_t random_room(void) {
+  uint8_t x = sys_rand(0, MAP_SIZE);
+  uint8_t y = sys_rand(0, MAP_SIZE);
 
-    room* current_room = s_rooms[s_room_index];
+  return ROOM_ID(x, y);
+}
 
-    for (uint8_t row = 0; row < ROOM_SIZE_X; row++)
-    {
-        for (uint8_t col = 0; col < ROOM_SIZE_Y; col++)
-        {
-            uint8_t state = current_room->structure[row][col];
-            coordinate_set_2x2_t coords = s_wall_coordinates[row][col];
+bool room_is_taken(uint8_t room) {
+  return (s_coins[ROOM_ROW(room)] & BIT(ROOM_COL(room))) ||
+         room == s_exit_room || (room == s_key_room && !s_has_key);
+}
 
-            switch (state)
-            {
-            case ROOM_TILE_STATE_WALL:
-                coords = s_wall_coordinates[row][col];
+bool is_dead_end(uint8_t room) {
+  uint8_t ways = 0;
 
-                put_image(coords.x, coords.y, IMG_wall_width, IMG_wall_height, IMG_wall_data, 0);
-                
-                break;
-            case ROOM_TILE_STATE_COIN:
-                fill_circle(COIN_X, COIN_Y, COIN_R, COIN_COLOUR);
+  for (uint8_t i = 0; i < SIDE_COUNT; i++)
+    if (s_is_open_at(ROOM_COL(room), ROOM_ROW(room), i))
+      ways++;
 
-                break;
-            default:
-                break;
-            }
-        }
+  return ways == 1;
+}
+
+void reveal_map(void) {
+  for (uint8_t y = 0; y < MAP_SIZE; y++)
+    s_visited[y] = (uint8_t)((1u << MAP_SIZE) - 1);
+}
+
+/* breadth first search outwards from the target until it touches `from` */
+uint8_t next_room_towards(uint8_t from, uint8_t to, uint8_t *side) {
+  static const int8_t offset[SIDE_COUNT] = {-ROOM_STRIDE, -1, 1, ROOM_STRIDE};
+  uint8_t queue[MAP_SIZE * MAP_SIZE];
+  uint8_t seen[MAP_SIZE] = {0};
+  uint8_t head = 0, tail = 0;
+
+  queue[tail++] = to;
+  seen[ROOM_ROW(to)] = BIT(ROOM_COL(to));
+
+  while (head < tail) {
+    uint8_t room = queue[head++];
+
+    for (uint8_t i = 0; i < SIDE_COUNT; i++) {
+      if (!s_is_open_at(ROOM_COL(room), ROOM_ROW(room), i))
+        continue;
+
+      uint8_t next = room + offset[i];
+      if (next == from) {
+        *side = OPPOSITE(i);
+        return room;
+      }
+
+      if (!(seen[ROOM_ROW(next)] & BIT(ROOM_COL(next)))) {
+        seen[ROOM_ROW(next)] |= BIT(ROOM_COL(next));
+        queue[tail++] = next;
+      }
+    }
+  }
+
+  *side = SIDE_TOP; /* unreachable: every floor is fully connected */
+  return from;
+}
+
+static bool s_has_coin(void) { return s_coins[s_y] & BIT(s_x); }
+
+/*
+ * Every room opens north or west (or both), so there is always a route
+ * from any room to any other.
+ */
+static void s_generate_floor(void) {
+  for (uint8_t y = 0; y < MAP_SIZE; y++) {
+    s_open_north[y] = s_open_west[y] = s_coins[y] = s_visited[y] = 0;
+
+    for (uint8_t x = 0; x < MAP_SIZE; x++) {
+      bool north = y > 0, west = x > 0;
+
+      if (north && west && !rand_chance(LOOP_PERCENT)) {
+        north = rand_chance(NORTH_PERCENT);
+        west = !north;
+      }
+
+      if (north)
+        s_open_north[y] |= BIT(x);
+      if (west)
+        s_open_west[y] |= BIT(x);
+    }
+  }
+
+  /* the exit is far away; the key is elsewhere, in a dead end if possible */
+  s_has_key = false;
+  s_exit_room = pick_far_room();
+  s_key_room = s_exit_room;
+  for (uint8_t i = 0; i < KEY_TRIES || s_key_room == s_exit_room; i++) {
+    uint8_t room = random_room();
+    if (room == s_exit_room || room == get_player_room())
+      continue;
+
+    s_key_room = room;
+    if (is_dead_end(room))
+      break;
+  }
+
+  bool any_coin = false;
+  for (uint8_t y = 0; y < MAP_SIZE; y++) {
+    for (uint8_t x = 0; x < MAP_SIZE; x++) {
+      uint8_t room = ROOM_ID(x, y);
+      if (room != get_player_room() && !room_is_taken(room) &&
+          rand_chance(s_coin_chance)) {
+        s_coins[y] |= BIT(x);
+        any_coin = true;
+      }
+    }
+  }
+
+  /* a floor always has at least one coin */
+  while (!any_coin) {
+    uint8_t room = random_room();
+    if (room == get_player_room() || room_is_taken(room))
+      continue;
+
+    s_coins[ROOM_ROW(room)] |= BIT(ROOM_COL(room));
+    any_coin = true;
+  }
+
+  s_visited[s_y] |= BIT(s_x);
+  place_floor_items();
+}
+
+bool has_key(void) { return s_has_key; }
+
+void draw_objective_icon(uint8_t x, uint8_t y, bool exit_stairs) {
+  draw_icon(x, y, exit_stairs ? s_stairs_icon : s_key_icon,
+            exit_stairs ? COLOUR_LIME : COLOUR_GOLD, 1);
+}
+
+static void s_draw_key_hud(void) {
+  if (!s_has_key)
+    return;
+
+  fill_rect(KEY_HUD_X - 1, KEY_HUD_Y - 1, CENTRE_SIZE + 2, CENTRE_SIZE + 2,
+            COLOUR_BLACK);
+  draw_icon(KEY_HUD_X, KEY_HUD_Y, s_key_icon, COLOUR_GOLD, CENTRE_SCALE);
+}
+
+void redraw_minimap(void) {
+  /* a framed black panel, so the cells stand out from the bricks */
+  fill_rect(MAP_X - MAP_PAD, MAP_Y - MAP_PAD, MAP_PANEL, MAP_PANEL, MAP_BORDER);
+  fill_rect(MAP_X - 1, MAP_Y - 1, MAP_PIXELS + 2, MAP_PIXELS + 2, COLOUR_BLACK);
+
+  for (uint8_t y = 0; y < MAP_SIZE; y++) {
+    for (uint8_t x = 0; x < MAP_SIZE; x++) {
+      uint16_t colour = MAP_UNSEEN;
+
+      if (x == s_x && y == s_y)
+        colour = MAP_HERE;
+      else if (enemy_in_room(ROOM_ID(x, y)))
+        colour = MAP_ENEMY;
+      else if (item_in_room(ROOM_ID(x, y)) != ITEM_NONE)
+        colour = MAP_ITEM;
+      else if ((s_visited[y] & BIT(x)) && ROOM_ID(x, y) == s_exit_room)
+        colour = MAP_EXIT;
+      else if ((s_visited[y] & BIT(x)) && ROOM_ID(x, y) == s_key_room &&
+               !s_has_key)
+        colour = MAP_KEY;
+      else if (s_visited[y] & BIT(x))
+        colour = s_coins[y] & BIT(x) ? MAP_COIN : MAP_VISITED;
+
+      fill_rect(MAP_X + x * MAP_PITCH, MAP_Y + y * MAP_PITCH, MAP_CELL,
+                MAP_CELL, colour);
+    }
+  }
+}
+
+void render_current_room(void) {
+  for (uint8_t row = 0; row < ROOM_TILES; row++) {
+    for (uint8_t col = 0; col < ROOM_TILES; col++) {
+      bool wall = row != 1 && col != 1; /* corner */
+
+      if (col == 1 && row != 1)
+        wall = !s_is_open(row == 0 ? SIDE_TOP : SIDE_BOTTOM);
+      if (row == 1 && col != 1)
+        wall = !s_is_open(col == 0 ? SIDE_LEFT : SIDE_RIGHT);
+
+      if (wall)
+        put_image(col * TILE, row * TILE, IMG_wall_width, IMG_wall_height,
+                  IMG_wall_rows, 0);
+      else
+        fill_rect(col * TILE, row * TILE, TILE, TILE, COLOUR_BLACK);
+    }
+  }
+
+  /* clear the margins the 3x3 grid doesn't cover */
+  fill_rect(ROOM_PIXELS, 0, SCREEN_W - ROOM_PIXELS, SCREEN_W, COLOUR_BLACK);
+  fill_rect(0, ROOM_PIXELS, SCREEN_W, SCREEN_W - ROOM_PIXELS, COLOUR_BLACK);
+
+  redraw_coin();
+
+  uint8_t digits = digit_count(s_floor);
+  fill_rect(0, 0, CHARS(digits) + 2 * digits - 1, FONT_HEIGHT * 2,
+            COLOUR_BLACK);
+  print_number(s_floor, 2, 0, 0, COLOUR_WHITE, COLOUR_BLACK);
+
+  redraw_minimap();
+  draw_item_hud();
+  draw_lives();
+  s_draw_key_hud();
+  stop_sparkle();
+  draw_torches(ROOM_TORCH_LEFT_X, ROOM_TORCH_RIGHT_X, ROOM_TORCH_Y);
+}
+
+void set_coin_generation_chance(uint8_t percentage) {
+  DBG_INFO("Setting coin generation chance to %d%%", percentage);
+  s_coin_chance = percentage;
+}
+
+void init_rooms(void) {
+  s_x = s_y = MAP_START;
+  s_floor = 1;
+  reset_items();
+  reset_status();
+  s_generate_floor();
+  reset_enemies();
+}
+
+static bool s_overlaps(const character *const player, const area_t *a) {
+  return rect_intersects_rect(player->x, player->y, player->width,
+                              player->height, a->x, a->y, a->w, a->h);
+}
+
+bool colliding_with_walls(const character *const player) {
+  for (uint8_t i = 0; i < SIDE_COUNT; i++) {
+    if (s_overlaps(player, &s_corners[i]))
+      return true;
+    if (!s_is_open(i) && s_overlaps(player, &s_arms[i]))
+      return true;
+  }
+
+  return false;
+}
+
+static void s_wipe(uint8_t side) {
+  for (uint8_t i = 0; i < SCREEN_W; i += WIPE_STEP) {
+    uint8_t rev = SCREEN_W - WIPE_STEP - i;
+
+    switch (side) {
+    case SIDE_TOP:
+      fill_rect(0, i, SCREEN_W, WIPE_STEP, COLOUR_BLACK);
+      break;
+    case SIDE_BOTTOM:
+      fill_rect(0, rev, SCREEN_W, WIPE_STEP, COLOUR_BLACK);
+      break;
+    case SIDE_LEFT:
+      fill_rect(i, 0, WIPE_STEP, SCREEN_W, COLOUR_BLACK);
+      break;
+    default:
+      fill_rect(rev, 0, WIPE_STEP, SCREEN_W, COLOUR_BLACK);
+      break;
     }
 
-    uint8_t room_digits = digit_count(s_room_count);
-    fill_rect(0, 0, CHARS(room_digits)+2*room_digits-1, FONT_HEIGHT*2, COLOUR_BLACK);
-    print_number(s_room_count, 2, 0, 0, COLOUR_WHITE, COLOUR_BLACK);
+    nucleo_f031k6_delay(WIPE_DELAY_MS);
+  }
 }
 
-void set_coin_generation_chance(uint8_t percentage)
-{
-    DBG_INFO("Setting coin generation chance to %d%%", percentage);
-    s_coin_chance = percentage;
+static void s_take_exit(uint8_t side) {
+  character *const player = get_character();
+
+  switch (side) {
+  case SIDE_TOP:
+    s_y--;
+    player->y = SCREEN_W - player->height - ENTRY_GAP;
+    break;
+  case SIDE_LEFT:
+    s_x--;
+    player->x = SCREEN_W - player->width - ENTRY_GAP;
+    break;
+  case SIDE_RIGHT:
+    s_x++;
+    player->x = ENTRY_GAP;
+    break;
+  default:
+    s_y++;
+    player->y = ENTRY_GAP;
+    break;
+  }
+
+  s_visited[s_y] |= BIT(s_x);
+
+  s_wipe(side);
+  render_current_room();
+  player->oldx = player->x, player->oldy = player->y;
+  render_character();
+
+  enter_room_enemies();
 }
 
-void init_rooms()
-{
-    DBG_INFO("Initializing rooms...");
-    if (s_rooms[0] != NULL)
-    {
-        DBG_TRACE("Cleaning up existing rooms");
-        for (uint8_t i = 0; i < MAX_NUM_ROOMS; i++)
-            if (s_rooms[i])
-            {
-                free(s_rooms[i]);
-                s_rooms[i] = NULL;
-            }
+/* puts back whatever is in the middle of the room */
+void redraw_coin(void) {
+  if (s_has_coin())
+    draw_coin(COIN_X, COIN_Y);
+  draw_room_item();
 
-        s_room_index = 0;
+  uint8_t here = get_player_room();
+  if (here == s_key_room && !s_has_key)
+    draw_icon(CENTRE_X, CENTRE_Y, s_key_icon, COLOUR_GOLD, CENTRE_SCALE);
+  else if (here == s_exit_room)
+    draw_icon(CENTRE_X, CENTRE_Y, s_has_key ? s_stairs_icon : s_locked_icon,
+              s_has_key ? COLOUR_LIME : LOCKED_COLOUR, CENTRE_SCALE);
+}
+
+/* up the stairs: a new floor, starting in the middle of this room */
+static void s_next_floor(void) {
+  character *const player = get_character();
+
+  if (s_floor < UINT8_MAX)
+    s_floor++;
+  clear_message();
+  s_generate_floor();
+  reset_enemies();
+
+  s_wipe(SIDE_TOP);
+  print_text("Floor", 5, 2, BANNER_X, BANNER_Y, COLOUR_WHITE, COLOUR_BLACK);
+  print_number(s_floor, 2, BANNER_NUMBER_X, BANNER_Y, COLOUR_GOLD,
+               COLOUR_BLACK);
+
+  play_sound_effect(JINGLE_NOTE_1, JINGLE_NOTE_MS);
+  nucleo_f031k6_delay(JINGLE_NOTE_MS);
+  play_sound_effect(JINGLE_NOTE_2, JINGLE_NOTE_MS);
+  nucleo_f031k6_delay(JINGLE_NOTE_MS);
+  play_sound_effect(JINGLE_NOTE_3, JINGLE_NOTE_MS);
+  nucleo_f031k6_delay(FLOOR_BANNER_MS);
+  play_music(get_game_music()); /* the new floor's theme */
+
+  resume_infobox(); /* the banner doesn't cost any time */
+  render_current_room();
+  player->oldx = player->x, player->oldy = player->y;
+  render_character();
+}
+
+void animate_room(void) {
+  if (s_has_coin() && step_coin(COIN_X, COIN_Y))
+    render_enemies(); /* keep the enemy in front of the coin */
+
+  if (step_sparkle()) {
+    render_character(); /* repair anything the sparks crossed */
+    render_enemies();
+  }
+
+  step_items();
+  step_status();
+  step_torches();
+}
+
+void remove_coin(void) {
+  if (!s_has_coin())
+    return;
+
+  s_coins[s_y] &= (uint8_t)~BIT(s_x);
+  fill_circle(COIN_X, COIN_Y, COIN_R, COLOUR_BLACK);
+}
+
+void step_rooms(void) {
+  const character *player = get_character();
+
+  if (s_has_coin() &&
+      rect_intersects_circle(player->x, player->y, player->width,
+                             player->height, COIN_X, COIN_Y, COIN_R)) {
+    DBG_INFO("Coin collected!");
+    remove_coin();
+    inc_infobox_coins();
+    streak_coin();
+    start_sparkle(COIN_X, COIN_Y);
+    render_character();
+    play_sound_effect(COIN_SOUND_NOTE, COIN_SOUND_MS);
+    return;
+  }
+
+  static bool was_on_centre = false;
+  static const area_t centre = {CENTRE_X, CENTRE_Y, CENTRE_SIZE, CENTRE_SIZE};
+  bool on_centre = s_overlaps(player, &centre);
+  bool arrived = on_centre && !was_on_centre;
+  was_on_centre = on_centre;
+
+  if (on_centre && get_player_room() == s_key_room && !s_has_key) {
+    s_has_key = true;
+    fill_rect(CENTRE_X, CENTRE_Y, CENTRE_SIZE, CENTRE_SIZE, COLOUR_BLACK);
+    render_character();
+    s_draw_key_hud();
+    redraw_minimap();
+    show_message("Key!", COLOUR_GOLD);
+    play_sound_effect(KEY_SOUND_NOTE, KEY_SOUND_MS);
+    return;
+  }
+
+  if (on_centre && get_player_room() == s_exit_room) {
+    if (s_has_key) {
+      s_next_floor();
+      return;
     }
+    if (arrived)
+      show_message("Locked!", COLOUR_WHITE);
+  }
 
-    room* initial_room = (room*)malloc(sizeof(room));
-    memcpy(initial_room->structure, s_default_room_template, sizeof(room_structure_t));
-    memset(initial_room->wall_collision_sets, 0x0, sizeof(coordinate_set_2x2_t)*MAX_WALL_COLLISION_SETS);
-    memset(initial_room->transition_points, -1, sizeof(int8_t)*MAX_TRANSITION_POINTS);
-    initial_room->wall_collision_set_len = 0;
-
-    initial_room->index = 0;
-    initial_room->trans_collision_set_len = MAX_TRANS_COLLISION_SETS;
-    initial_room->trans_collision_sets[0] = TRANS_COORDINATES_TOP;
-    initial_room->trans_collision_sets[1] = TRANS_COORDINATES_LEFT;
-    initial_room->trans_collision_sets[2] = TRANS_COORDINATES_RIGHT;
-    initial_room->trans_collision_sets[3] = TRANS_COORDINATES_BOTTOM;
-
-    s_rooms[s_room_index] = initial_room;
-    s_room_count = 1;
-    DBG_INFO("Initial room created");
-}
-
-static bool is_intersecting_coords(const character* const player, coordinate_set_2x2_t coords, uint8_t w, uint8_t h)
-{
-    return rect_intersects_rect(player->x, player->y, player->width, player->height,
-                                coords.x, coords.y, w, h);
-}
-
-
-static bool colliding_with_normal_walls(const character* const player)
-{
-    // Check corner walls (coordinates at [0][0], [0][2], [2][0], [2][2])
-    static const uint8_t corner_positions[4][2] = {{0, 0}, {0, 2}, {2, 0}, {2, 2}};
-    
-    for (uint8_t i = 0; i < 4; i++)
-    {
-        uint8_t row = corner_positions[i][0];
-        uint8_t col = corner_positions[i][1];
-        
-        if (is_intersecting_coords(player, s_wall_coordinates[row][col], IMG_wall_width, IMG_wall_height))
-            return true;
+  for (uint8_t side = 0; side < SIDE_COUNT; side++) {
+    if (s_is_open(side) && s_overlaps(player, &s_doors[side])) {
+      s_take_exit(side);
+      return;
     }
-    
-    return false;
-}
-
-bool colliding_with_walls(const character* const player)
-{
-    if (colliding_with_normal_walls(player)) return true;
-
-    room* current_room = s_rooms[s_room_index];
-    if (current_room->wall_collision_set_len == 0) return false;
-
-
-    for (uint8_t i = 0; i < current_room->wall_collision_set_len; i++)
-    {
-        coordinate_set_2x2_t coords = current_room->wall_collision_sets[i];
-
-        if (is_intersecting_coords(player, coords, IMG_wall_width, IMG_wall_height)) return true;
-    }
-
-    return false;
-}
-
-static int8_t colliding_with_room_transition(const character* const player)
-{
-    room* current_room = s_rooms[s_room_index];
-
-    for (uint8_t i = 0; i < current_room->trans_collision_set_len; i++)
-    {
-        coordinate_set_2x2_t coords = current_room->trans_collision_sets[i];
-        uint8_t transition_index = get_transition_index_by_coordinates(coords);
-        coordinate_set_2x2_t dimensions = get_transition_dimensions_by_transition_index(transition_index);
-
-        if (is_intersecting_coords(player, coords, dimensions.x, dimensions.y)) return transition_index;
-    }
-
-    return -1;
-}
-
-// Example usage with your coin defines:
-static bool char_intersects_coin(const character* const player)
-{
-    return rect_intersects_circle(player->x, player->y, player->width, player->height,
-                                  COIN_X, COIN_Y, COIN_R);
-}
-
-#define STATE_WALL_PERCENT 52
-#define STATE_TRAN_PERCENT 48
-
-uint8_t get_random_state()
-{
-    uint8_t rand_percent = sys_rand(0, 100);
-    
-    if (rand_percent < STATE_WALL_PERCENT) 
-        return ROOM_TILE_STATE_WALL;
-    if (rand_percent < STATE_WALL_PERCENT + STATE_TRAN_PERCENT) 
-        return ROOM_TILE_STATE_TRAN;
-    
-    return ROOM_TILE_STATE_WALL;
-}
-
-static void add_room(uint8_t transition_idx, room* const transitioning_room)
-{
-    DBG_INFO("Adding new room via transition %d, current room count: %d", transition_idx, s_room_count);
-    if (s_room_index == MAX_NUM_ROOMS-1)
-        s_room_index = 0;
-    else 
-        s_room_index++;
-
-    s_room_count++;
-
-    // Clean up of existing room.
-    room* existing_room;
-    if ((existing_room = s_rooms[s_room_index]) == NULL)
-        existing_room = (room*)malloc(sizeof(room));
-
-    room* new_room = existing_room;
-    room_structure_t room_structure;
-    memcpy(room_structure, s_default_room_template, sizeof(room_structure_t));
-    memset(new_room->wall_collision_sets, 0x0, sizeof(coordinate_set_2x2_t)*MAX_WALL_COLLISION_SETS);
-    memset(new_room->trans_collision_sets, 0x0, sizeof(coordinate_set_2x2_t)*MAX_TRANS_COLLISION_SETS);
-    memset(new_room->transition_points, -1, sizeof(int8_t)*MAX_TRANSITION_POINTS);
-
-    new_room->index = s_room_index;
-    new_room->wall_collision_set_len = 0;
-    new_room->trans_collision_set_len = 1;
-
-    uint8_t complement_transition_idx = s_complement_transition_indices[transition_idx];
-    transitioning_room->transition_points[transition_idx] = new_room->index;
-    new_room->transition_points[complement_transition_idx] = transitioning_room->index;
-    coordinate_set_2x2_t transition_indices = s_transition_index_to_room_structure_indices[complement_transition_idx];
-    new_room->trans_collision_sets[0] = s_trans_coordinates[transition_indices.x][transition_indices.y];
-
-    for (uint8_t row = 0; row < ROOM_SIZE_X; row++)
-    {
-        for (uint8_t col = 0; col < ROOM_SIZE_Y; col++)
-        {
-            if (s_default_room_template[row][col] == ROOM_TILE_STATE_TRAN && !(row == transition_indices.x && col == transition_indices.y))
-            {
-                uint8_t state = get_random_state();
-                if (state != ROOM_TILE_STATE_COIN) {
-                    room_structure[row][col] = state;
-
-                    if (state == ROOM_TILE_STATE_TRAN)
-                    {
-                        new_room->trans_collision_set_len++;
-                        new_room->trans_collision_sets[new_room->trans_collision_set_len-1] = s_trans_coordinates[row][col];
-
-                        continue;
-                    }
-
-                    if (state == ROOM_TILE_STATE_WALL)
-                    {
-                        new_room->wall_collision_set_len++;
-                        new_room->wall_collision_sets[new_room->wall_collision_set_len-1] = s_wall_coordinates[row][col];
-
-                        continue;
-                    }
-                }
-            } else if (s_default_room_template[row][col] == ROOM_TILE_STATE_HALL && rand_chance(s_coin_chance))
-            {
-                room_structure[row][col] = ROOM_TILE_STATE_COIN;
-            }
-        }
-    }
-
-    memcpy(new_room->structure, room_structure, sizeof(room_structure_t));
-
-    s_rooms[s_room_index] = new_room;
-}
-
-void step_rooms()
-{
-    int8_t idx;
-    character* const player = get_character();
-    room* const current_room = s_rooms[s_room_index];
-
-    if (current_room->structure[1][1] == ROOM_TILE_STATE_COIN)
-    {
-        if (char_intersects_coin(player))
-        {
-            DBG_INFO("Coin collected!");
-            current_room->structure[1][1] = ROOM_TILE_STATE_HALL;
-            
-            inc_infobox_coins();
-            fill_circle(COIN_X, COIN_Y, COIN_R, COLOUR_BLACK);
-            render_character();
-
-            play_sound_effect(E5, 150);
-        }
-    } else if ((idx = colliding_with_room_transition(player)) >= 0) // Cannot collide with both a coin and a room transition at the same time.
-    {
-        player->oldx = player->x, player->oldy = player->y;
-
-        int8_t transition_room = current_room->transition_points[idx];
-        uint8_t complement_idx = s_complement_transition_indices[idx];
-        switch (complement_idx) 
-        {
-            case TRANS_POINT_TOP:
-                player->y = 5;
-
-                break;
-            case TRANS_POINT_LEFT:
-                player->x = 5;
-                
-                break;
-            case TRANS_POINT_RIGHT:
-                player->x = SCREEN_W - player->width - 5;
-                
-                break;
-            case TRANS_POINT_BOTTOM:
-                player->y = SCREEN_W - player->height - 5;
-
-                break;
-        }
-        
-        if (transition_room == -1)
-            add_room(idx, current_room);
-        else
-        {
-            DBG_INFO("Transitioning to existing room %d", transition_room);
-            s_room_index = transition_room;
-        }
-
-        render_character();
-        render_current_room();
-    }
+  }
 }

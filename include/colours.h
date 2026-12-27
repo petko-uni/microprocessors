@@ -10,7 +10,7 @@
  * @param b Blue component (0-255)
  * @return 16-bit RGB565 color value
  */
-#define RGB16(r, g, b) ((g >> 5) | (g & 7) << 13 | (r >> 3) << 8 | (b >> 3) << 3)
+#define RGB16(r, g, b) ((g >> 5) | ((g >> 2) & 7) << 13 | (r >> 3) << 8 | (b >> 3) << 3)
 
 /* Common color definitions in RGB565 format using hex RGB inputs */
 #define COLOUR_BLACK        ((uint16_t)RGB16(0x00, 0x00, 0x00))

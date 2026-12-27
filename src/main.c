@@ -12,6 +12,7 @@
 #include <rand.h>
 #include <debug.h>
 #include <music.h>
+#include <enemy.h>
 #include <display.h>
 
 #include <scenes.h>
@@ -26,16 +27,15 @@ int main()
 
     init_nucleo_f031k6_pll();
     init_nucleo_f031k6_systick();
-    init_rand();
 
     DBG_INIT();
     DBG_INFO("Initializing...");
 
+    init_rand();
     init_music();
     init_display();
     init_io();
 
-    init_scenes();
     change_scene(SCENE(menu));
 
     DBG_INFO("Done initializing");
@@ -47,8 +47,8 @@ int main()
         
         step_scenes(&input);
         step_music();
+        step_hit_effect();
 
         nucleo_f031k6_delay(1);
-        game_frame++;
     }
 }

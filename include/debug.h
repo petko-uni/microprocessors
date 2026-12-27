@@ -10,6 +10,7 @@
 /* Log level definitions */
 #define LOGLEVEL_INFO  0    /* Info level logging */
 #define LOGLEVEL_DEBUG 1    /* Debug level logging */
+#define LOGLEVEL_TRACE 2    /* Trace level logging -- Extremely chatty messages */
 
 #ifndef DEBUG
 /**
@@ -21,6 +22,11 @@
  * Trace-level debug output (no-op in release builds)
  */
 #define DBG_TRACE(...)
+
+/**
+ * Debug-level debug output (no-op in release builds)
+ */
+#define DBG_DEBUG(...)
 
 /**
  * Info-level debug output (no-op in release builds)
@@ -41,9 +47,18 @@
 
 #if LOGLEVEL == LOGLEVEL_DEBUG
 /**
+ * Print debug-level debug message with file and line info
+ */
+#define DBG_DEBUG(fmt, ...) do { nucleo_f031k6_printf("[DEBUG] " fmt " (%s:%d)\n", ##__VA_ARGS__, __FILENAME__, __LINE__); } while (0)
+#else
+#define DBG_DEBUG(...)
+#endif
+
+#if LOGLEVEL == LOGLEVEL_TRACE
+/**
  * Print trace-level debug message with file and line info
  */
-#define DBG_TRACE(fmt, ...) do { nucleo_f031k6_printf("[DEBUG] " fmt " (%s:%d)\n", ##__VA_ARGS__, __FILENAME__, __LINE__); } while (0)
+#define DBG_TRACE(fmt, ...) do { nucleo_f031k6_printf("[TRACE] " fmt " (%s:%d)\n", ##__VA_ARGS__, __FILENAME__, __LINE__); } while (0)
 #else
 #define DBG_TRACE(...)
 #endif

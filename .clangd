@@ -1,0 +1,11 @@
+Diagnostics:
+  UnusedIncludes: Strict
+
+CompileFlags:
+  Remove: [-mthe-flag-named]
+  Add:
+    - -Wall
+    - -Wextra
+    - -Wunused-macros
+    - -Wmissing-prototypes
+    - -Wmissing-declarations

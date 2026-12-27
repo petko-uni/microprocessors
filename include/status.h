@@ -1,0 +1,27 @@
+#ifndef STATUS_H_
+#define STATUS_H_
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include <game_config.h> /* IWYU pragma: export: MAX_LIVES */
+
+void reset_status(void); /* new game */
+void step_status(void);  /* message and streak timers */
+
+uint8_t get_lives(void);
+uint16_t get_start_best(void); /* Endless high score when this game began */
+void lose_life(void);
+void draw_lives(void);
+void streak_coin(void); /* call for every coin collected */
+
+/* shows text over the infobox for a moment */
+void show_message(const char *text, uint16_t colour);
+void clear_message(void);
+bool message_showing(void);
+
+/* 8x8 one-bit picture, each pixel drawn as a scale x scale square */
+void draw_icon(uint8_t x, uint8_t y, const uint8_t *rows, uint16_t colour,
+               uint8_t scale);
+
+#endif // STATUS_H_

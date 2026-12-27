@@ -2,9 +2,6 @@ TGT ?= release
 
 .PHONY: upload build
 
-images:
-	@python3 $(CURDIR)/assets/bmp2bin.py $(CURDIR)/assets $(CURDIR)/include/images_data.h
-
 clean:
 	platformio -f -c vim run -v --target clean 
 

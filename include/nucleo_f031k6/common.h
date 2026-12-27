@@ -34,15 +34,6 @@ void set_nucleo_f031k6_pin_mode(GPIO_TypeDef* port, uint8_t bit, uint32_t mode);
 void set_nucleo_f031k6_pull_mode(GPIO_TypeDef* port, uint8_t bit, uint32_t mode);
 
 /**
- * Toggles the value of specified bit in the specified IO register
- *
- * @param ioReg The specific GPIO port.
- * @param bit The specific pin on the GPIO port.
- * @param status Either 1 or 0.
- */
-void toggle_nucleo_f031k6_odr_bit(GPIO_TypeDef* port, uint32_t bit, bool status);
-
-/**
  * Gets the status of an IDR register for the specified GPIO port.
  *
  * @param port The specific GPIO port.

@@ -11,37 +11,43 @@
 #include <nucleo_f031k6/adc.h>
 #include <nucleo_f031k6/common.h>
 
-static uint32_t s_rand_seed = 0;
-void init_rand()
+#define SEED_FALLBACK 0x2545F491u   /* any non-zero value */
+
+static uint32_t s_rand_seed = SEED_FALLBACK;
+
+void init_rand(void)
 {
     DBG_INFO("Initializing random number generator...");
     init_nucleo_f031k6_adc();
 
-    while (!s_rand_seed)
-        for (int i = 0; i < 10; i++)
-            s_rand_seed += read_nucleo_f031k6_adc() << i;
-    
-    DBG_INFO("Random seed initialized: %p", s_rand_seed);
+    uint32_t seed = 0;
+
+    /* rotate and XOR, so the noisy low bits of each reading are spread out */
+    for (uint8_t i = 0; i < 32; i++)
+        seed = ((seed << 5) | (seed >> 27)) ^ read_nucleo_f031k6_adc();
+
+    /* xorshift gets stuck if the state is zero */
+    s_rand_seed = seed ? seed : SEED_FALLBACK;
+
+    DBG_INFO("Random seed initialized: %lu", s_rand_seed);
 }
 
-/* Psuedo random bit shift */
-uint32_t prbs()
+static uint32_t s_prbs(void)
 {
-    unsigned long n_bit = 0;
+    uint32_t x = s_rand_seed;
 
-    n_bit = ((s_rand_seed & (1<<27)) >> 27) ^ ((s_rand_seed & (1 << 30)) >> 30);
-    n_bit = ~n_bit;
-    n_bit &= 1;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
 
-    s_rand_seed <<= 1;
-    s_rand_seed |= n_bit;
-
-    return s_rand_seed & 0x7fffffff;
+    return s_rand_seed = x;
 }
 
-uint32_t sys_rand(uint32_t lo, uint32_t hi)
+uint32_t sys_rand(uint32_t lo, uint32_t hi)   /* range is [lo, hi) */
 {
-    return (prbs() % (hi-lo)) + lo;
+    if (hi <= lo) return lo;   /* avoids dividing by zero */
+
+    return lo + s_prbs() % (hi - lo);
 }
 
 bool rand_chance(uint8_t percent)

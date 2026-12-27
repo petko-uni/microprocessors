@@ -11,276 +11,169 @@
 
 #include <nucleo_f031k6/common.h>
 
-#include <util.h>
 #include <debug.h>
-#include <font5x7.h>
-#include <st7735s.h>
 #include <display.h>
+#include <font5x7.h>
+#include <images_data.h>
+#include <st7735s.h>
+#include <util.h>
+
 
 //================================ DRAWING
 
-void open_aperture(uint8_t x1, uint8_t y1, uint8_t x2, uint8_t y2)
-{
-    DBG_TRACE("Opening aperture x1 = %d, y1 = %d, x2 = %d, y2 = %d", x1, y1, x2, y2);
-
-    st7735s_caset(x1, x2);
-    st7735s_raset(y1, y2);
+static void s_open_aperture(uint8_t x1, uint8_t y1, uint8_t x2, uint8_t y2) {
+  st7735s_caset(x1, x2);
+  st7735s_raset(y1, y2);
 }
 
-void fill_rect(uint8_t x, uint8_t y, uint8_t width, uint8_t height, uint16_t colour)
-{
-    uint32_t px = height * width;
-    open_aperture(x, y, x + width - 1, y + height - 1);
+void fill_rect(uint8_t x, uint8_t y, uint8_t width, uint8_t height,
+               uint16_t colour) {
+  if (width == 0 || height == 0 || x >= SCREEN_W || y >= SCREEN_H)
+    return;
 
+  if (width > SCREEN_W - x)
+    width = SCREEN_W - x;
+  if (height > SCREEN_H - y)
+    height = SCREEN_H - y;
+
+  s_open_aperture(x, y, x + width - 1, y + height - 1);
+  st7735s_ramwr();
+  st7735s_bufw_beg();
+  st7735s_bufw16(colour, (uint32_t)width * height);
+  st7735s_bufw_end();
+}
+
+void put_pixel(uint8_t x, uint8_t y, uint16_t colour) {
+  s_open_aperture(x, y, x, y);
+
+  st7735s_ramwr();
+
+  st7735s_bufw_beg();
+  st7735s_bufw16(colour, 1);
+  st7735s_bufw_end();
+}
+
+void put_image(uint8_t x, uint8_t y, uint8_t width, uint8_t height,
+               const uint16_t *rows, uint8_t orientation) {
+  s_open_aperture(x, y, x + width - 1, y + height - 1);
+  st7735s_ramwr();
+  st7735s_bufw_beg();
+
+  for (int row = 0; row < height; row++) {
+    int srcY = (orientation & ORIENTATION_VERTICAL) ? height - 1 - row : row;
+
+    for (int col = 0; col < width; col++) {
+      int srcX = (orientation & ORIENTATION_HORIZONTAL) ? width - 1 - col : col;
+      st7735s_bufw16(IMG_pixel(rows, srcX, srcY), 1);
+    }
+  }
+
+  st7735s_bufw_end();
+}
+
+#define CHAR_GAP 2
+
+void print_text(const char *text, uint8_t len, uint8_t scale, uint8_t x,
+                uint8_t y, uint16_t fgColour, uint16_t bgColour) {
+  if (scale == 0)
+    scale = 1;
+  if (len == 0)
+    len = strlen_custom(text);
+  if (len == 0)
+    return;
+
+  uint8_t w = FONT_WIDTH * scale;
+  uint8_t h = FONT_HEIGHT * scale;
+
+  if (fgColour == bgColour) {
+    fill_rect(x, y, len * (w + CHAR_GAP) - CHAR_GAP, h, fgColour);
+    return;
+  }
+
+  for (uint8_t i = 0; i < len; i++, x += w + CHAR_GAP) {
+    if (x + w > SCREEN_W)
+      break;
+
+    char c = text[i];
+    if (c < 32 || c > 126)
+      c = '?';
+
+    const uint8_t *glyph = &font5x7[FONT_WIDTH * (c - 32)];
+
+    s_open_aperture(x, y, x + w - 1, y + h - 1);
     st7735s_ramwr();
-
     st7735s_bufw_beg();
-    st7735s_bufw16(colour, px);
+
+    for (uint8_t py = 0; py < h; py++) {
+      uint8_t mask = 1 << ((unsigned)py / scale);
+
+      for (uint8_t px = 0; px < w; px++)
+        st7735s_bufw16(
+            (glyph[(unsigned)px / scale] & mask) ? fgColour : bgColour, 1);
+    }
+
     st7735s_bufw_end();
+  }
 }
 
-void put_pixel(uint8_t x, uint8_t y, uint16_t colour)
-{
-    open_aperture(x, y, x + 1, y + 1);
-    
-    st7735s_ramwr();
+void print_number(uint16_t number, uint8_t scale, uint8_t x, uint8_t y,
+                  uint16_t fgColour, uint16_t bgColour) {
+  char buf[6];
+  itoa(number, buf, 10);
 
-    st7735s_bufw_beg();
-    st7735s_bufw16(colour, 1);
-    st7735s_bufw_end();
+  print_text(buf, 0, scale, x, y, fgColour, bgColour);
 }
 
-void put_image(uint8_t x, uint8_t y, uint8_t width, uint8_t height, const uint16_t *imageBuf, uint8_t orientation)
-{
-    open_aperture(x, y, x + width - 1, y + height - 1);
-    st7735s_ramwr();
-    st7735s_bufw_beg();
-
-    for (y = 0; y < height; y++)
-    {
-        uint32_t offsetY = 0;
-        if ((orientation & ORIENTATION_VERTICAL) == 0)
-            offsetY = y * width;
-        else
-            offsetY = (height - (y + 1)) * width;
-
-        for (x = 0; x < width; x++)
-        {
-            uint32_t offsetX = 0;
-            if ((orientation & ORIENTATION_HORIZONTAL) == 0)
-                offsetX = x;
-            else
-                offsetX = width - x - 1;
-
-            uint16_t colour = imageBuf[offsetY + offsetX];
-            st7735s_bufw16(colour, 1);
-        }
-    }
-
-   st7735s_bufw_end(); 
+void draw_rect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint16_t colour) {
+  fill_rect(x, y, w + 1, 1, colour);     /* top */
+  fill_rect(x, y + h, w + 1, 1, colour); /* bottom */
+  fill_rect(x, y, 1, h + 1, colour);     /* left */
+  fill_rect(x + w, y, 1, h + 1, colour); /* right */
 }
 
-static inline void s_set_scaled_pixel(uint16_t* textBox, uint8_t row, uint8_t col, uint8_t scale, uint16_t colour)
-{
-    textBox[((row*scale) * FONT_WIDTH * scale) + (col*scale)] = colour;
-    
-    if (scale > 1) 
-    {
-        textBox[((row*scale) * FONT_WIDTH * scale) + (col*scale) + 1] = colour;
-        textBox[(((row*scale) + 1) * FONT_WIDTH * scale) + (col*scale)] = colour;
-        textBox[(((row*scale) + 1) * FONT_WIDTH * scale) + (col*scale) + 1] = colour;
+void fill_circle(uint8_t x0, uint8_t y0, uint8_t radius, uint16_t colour) {
+  if (radius == 0)
+    return;
+
+  /* don't draw even partially off-screen circles */
+  if (radius > x0 || radius > y0)
+    return;
+  if (x0 + radius > SCREEN_W || y0 + radius > SCREEN_H)
+    return;
+
+  int32_t r = radius - 1;
+  int32_t limit = r * r + r; /* + r gives a rounder edge */
+  int32_t x = r;             /* half-width of the current band */
+  int32_t start = 0;         /* first row of the current band */
+
+  for (int32_t y = 0; y <= r; y++) {
+    /* find the half-width of the next row */
+    int32_t next = x;
+    while (next >= 0 && next * next + (y + 1) * (y + 1) > limit)
+      next--;
+
+    if (next == x && y < r)
+      continue; /* same width, keep growing the band */
+
+    if (start == 0) {
+      /* centre band covers both halves */
+      fill_rect(x0 - x, y0 - y, 2 * x + 1, 2 * y + 1, colour);
+    } else {
+      fill_rect(x0 - x, y0 - y, 2 * x + 1, y - start + 1, colour);
+      fill_rect(x0 - x, y0 + start, 2 * x + 1, y - start + 1, colour);
     }
-} 
 
-void print_text(const char *text, uint8_t len, uint8_t scale, uint8_t x, uint8_t y, uint16_t fgColour, uint16_t bgColour)
-{
-    if (scale <= 0) scale = 1;
-
-    if (fgColour == bgColour)
-    {
-        fill_rect(x, y, FONT_WIDTH * scale * len, FONT_HEIGHT * scale, fgColour);
-
-        return;
-    }
-
-    if (len == 0) len = strlen_custom(text);
-
-    uint16_t textBox[FONT_WIDTH * scale * FONT_HEIGHT * scale];
-
-    for (uint8_t i = 0; i < len; i++)
-    {
-        DBG_TRACE("Writing character %c", text[i]);
-
-        const uint8_t* charCode = &font5x7[FONT_WIDTH * (text[i] - 32)];
-        
-        uint8_t col = 0;
-        while (col < FONT_WIDTH)
-        {
-            uint8_t row = 0;
-            while (row < FONT_HEIGHT)
-            {
-                uint16_t colour = (charCode[col] & (1 << row)) ? fgColour : bgColour;
-                s_set_scaled_pixel(textBox, row, col, scale, colour);
-
-                row++;
-            }
-
-            col++;
-        }
-
-        put_image(x, y, FONT_WIDTH * scale, FONT_HEIGHT * scale, textBox, 0);
-        x += FONT_WIDTH * scale + 2;
-    }
+    start = y + 1;
+    x = next;
+  }
 }
 
-void print_number(uint16_t number, uint8_t scale, uint8_t x, uint8_t y, uint16_t fgColour, uint16_t bgColour)
-{
-    char buf[6];
-    itoa(number, buf, 10);
+void init_display() {
+  DBG_INFO("Initializing display...");
 
-    print_text(buf, 0, scale, x, y, fgColour, bgColour);
+  init_st7735s();
+
+  DBG_INFO("Filling screen with black...");
+
+  fill_rect(0, 0, SCREEN_W, SCREEN_H, COLOUR_BLACK);
 }
-
-static void draw_line_low_slope(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1, uint16_t colour)
-{
-    // Reference : https://en.wikipedia.org/wiki/Bresenham%27s_line_algorithm    
-    uint8_t dx = x1 - x0;
-    int16_t dy = y1 - y0;
-    int16_t yi = 1;
-  
-    if (dy < 0)
-    {
-        yi = -1;
-        dy = -dy;
-    }
-  
-    int16_t d = 2*dy - dx;
-  
-    uint8_t y = y0;
-    for (uint8_t x=x0; x <= x1; x++)
-    {
-        put_pixel(x, y, colour);
-
-        if (d > 0)
-        {
-            y += yi;
-            d -= 2 * dx;
-        }
-
-        d += 2 * dy;
-    }
-}
-
-static void draw_line_high_slope(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1, uint16_t colour)
-{
-    // Reference : https://en.wikipedia.org/wiki/Bresenham%27s_line_algorithm    
-    int16_t dx = x1 - x0;
-    uint8_t dy = y1 - y0;
-    int16_t xi = 1;
-  
-    if (dy < 0)
-    {
-        xi = -1;
-        dx = -dx;
-    }
-  
-    int16_t d = 2 * dx - dy;
-  
-    uint8_t x = x0;
-    for (uint8_t y = y0; y <= y1; y++)
-    {
-        put_pixel(x, y, colour);
-
-        if (d > 0)
-        {
-            x += xi;
-            d -= 2 * dy;
-        }
-
-        d += 2 * dx;
-    }
-}
-
-void draw_line(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1, uint16_t colour)
-{
-	// Reference : https://en.wikipedia.org/wiki/Bresenham%27s_line_algorithm
-
-    if ( abs(y1 - y0) < abs(x1 - x0) )
-    {
-        if (x0 > x1)
-            draw_line_low_slope(x1, y1, x0, y0, colour);
-        else
-            draw_line_low_slope(x0, y0, x1, y1, colour);
-    }
-    else
-    {
-        if (y0 > y1) 
-            draw_line_high_slope(x1, y1, x0, y0, colour);
-        else
-            draw_line_high_slope(x0, y0, x1, y1, colour);
-    }
-}
-
-void draw_rect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint16_t colour)
-{
-	draw_line(x, y, x + w, y, colour);
-    draw_line(x, y, x, y + h, colour);
-    draw_line(x + w, y, x + w, y + h, colour);
-    draw_line(x, y + h, x + w, y + h, colour);
-}
-
-void fill_circle(uint8_t x0, uint8_t y0, uint8_t radius, uint16_t colour)
-{
-    // Reference : https://en.wikipedia.org/wiki/Midpoint_circle_algorithm
-	// Similar to drawCircle but fills the circle with lines instead
-
-    uint8_t x = radius-1;
-    uint8_t y = 0;
-    uint8_t dx = 1;
-    uint8_t dy = 1;
-    int16_t err = dx - (radius << 1);
-
-    if (radius > x0)
-        return; // don't draw even parially off-screen circles
-    if (radius > y0)
-        return; // don't draw even parially off-screen circles
-        
-    if ((x0+radius) > SCREEN_W)
-        return; // don't draw even parially off-screen circles
-    if ((y0+radius) > SCREEN_H)
-        return; // don't draw even parially off-screen circles    
-        
-    while (x >= y)
-    {
-        draw_line(x0 - x, y0 + y,x0 + x, y0 + y, colour);        
-        draw_line(x0 - y, y0 + x,x0 + y, y0 + x, colour);        
-        draw_line(x0 - x, y0 - y,x0 + x, y0 - y, colour);        
-        draw_line(x0 - y, y0 - x,x0 + y, y0 - x, colour);        
-
-        if (err <= 0)
-        {
-            y++;
-            err += dy;
-            dy += 2;
-        }
-        
-        if (err > 0)
-        {
-            x--;
-            dx += 2;
-            err += dx - (radius << 1);
-        }
-    }
-}
-
-void init_display()
-{
-    DBG_INFO("Initializing display...");
-
-    init_st7735s(); 
-
-    DBG_INFO("Filling screen with black...");
-
-    fill_rect(0, 0, SCREEN_W, SCREEN_H, COLOUR_BLACK);
-}
-

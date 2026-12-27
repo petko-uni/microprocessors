@@ -39,6 +39,11 @@
 #define STR_MENU_PLAY             ">Play<"     // Label for the play button on the home menu (shown as ">Play<")
 #define STR_MENU_PLAY_LEN         LEN(STR_MENU_PLAY) // Length of the play button label
 
+#define STR_MENU_BEST             "Best:"     // Label for the best score on the home menu
+#define STR_MENU_BEST_LEN         LEN(STR_MENU_BEST) // Length of the best score label
+
+#define STR_MENU_HELP       "Down: help"       // Home menu hint for the help screen
+#define STR_MENU_HELP_LEN   LEN(STR_MENU_HELP) // Length of "Down: help"
 
 // ===== Mode select header =====
 
@@ -119,5 +124,22 @@
 
 #define STR_STATUS_PRESS_ENTER_LINE2  "return to home." // Second line of prompt to return to home
 #define STR_STATUS_PRESS_ENTER_LINE2_LEN LEN(STR_STATUS_PRESS_ENTER_LINE2) // Length of "return to home."
+
+// ===== End screen =====
+
+#define STR_END_WIN     "You Win!"       // End screen win message
+#define STR_END_WIN_LEN LEN(STR_END_WIN) // Length of the end screen win message
+
+#define STR_END_LOSE     "You Lose"        // End screen lose message
+#define STR_END_LOSE_LEN LEN(STR_END_LOSE) // Length of the end screen lose message
+
+#define STR_END_WIN_SUB     "All coins found!"   // End screen win subtitle
+#define STR_END_WIN_SUB_LEN LEN(STR_END_WIN_SUB) // Length of the end screen win subtitle
+
+#define STR_END_LOSE_SUB     "Time's up!"          // End screen lose subtitle
+#define STR_END_LOSE_SUB_LEN LEN(STR_END_LOSE_SUB) // Length of the end screen lose subtitle
+
+#define STR_END_PROMPT     "Press enter"       // End screen prompt
+#define STR_END_PROMPT_LEN LEN(STR_END_PROMPT) // Length of the end screen prompt
 
 #endif // !STRINGS_H_

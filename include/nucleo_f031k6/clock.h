@@ -12,7 +12,7 @@
 /**
  * The current millis systick value.
  */
-extern uint32_t nucleo_f031k6_millis;
+extern volatile uint32_t nucleo_f031k6_millis;
 
 /**
  * Enables SysTick
@@ -23,11 +23,6 @@ void init_nucleo_f031k6_systick(void);
  * Initializes PLL clock, and sets it as current clock.
  */
 void init_nucleo_f031k6_pll(void);
-
-/**
- * Disable PLL clock, enable HSI16 and set current clock.
- */
-void init_nucleo_f031k6_hsi16(void);
 
 /**
  * Delay for the specified amount of milliseconds.

@@ -14,9 +14,4 @@
  */
 SCENE_GET_DEC(game);
 
-/**
- * Initialize the game scene
- */
-void SCENE_F(game, init)(void);
-
 #endif // !SCENES_GAME_SCENE_H_
