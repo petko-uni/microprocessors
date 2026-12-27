@@ -32,6 +32,10 @@ static const uint8_t s_digits[] = {
 #include "font_digits.inc"
 };
 
+static const uint8_t s_heavy[] = {
+#include "font_heavy.inc"
+};
+
 static uint8_t s_style = TEXT_PLAIN;
 
 void set_text_style(uint8_t style) { s_style = style; }
@@ -43,6 +47,14 @@ static const uint8_t *s_glyph(char c) {
 #endif
   if ((s_style & TEXT_DIGITS) && c >= '0' && c <= '9')
     return &s_digits[FONT_WIDTH * (c - '0')];
+
+  if (s_style & TEXT_HEAVY) {
+    char capital = c >= 'a' && c <= 'z' ? c - ('a' - 'A') : c;
+
+    for (uint8_t i = 0; i < sizeof(HEAVY_LETTERS) - 1; i++)
+      if (HEAVY_LETTERS[i] == capital)
+        return &s_heavy[FONT_WIDTH * i];
+  }
 
   if (c < ' ' || c >= ' ' + (int)(sizeof(s_font) / FONT_WIDTH))
     c = '?';

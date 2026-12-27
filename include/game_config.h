@@ -402,6 +402,15 @@
 #define WALK_INTERVAL_MS 40u   /* per pixel walked by the hero */
 #define WALK_STRIDE 4          /* pixels per animation frame */
 
+/* mode select: embers, and the scene under each mode's description. The
+ * _MS values are per pixel moved: lower is faster */
+#define EMBER_MS 50u
+#define SCENE_EASY_MS 60u
+#define SCENE_MEDIUM_MS 40u
+#define SCENE_HARD_MS 20u
+#define SCENE_ENDLESS_MS 30u
+#define RANDOM_STYLE_MS 250u /* how often "Random" changes its lettering */
+
 /* win and lose screens */
 #define DANCE_MS 220u     /* per pose of the hero */
 #define SPARKLE_MS 900u   /* between sparkles around the coin */

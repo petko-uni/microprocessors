@@ -18,5 +18,6 @@
 #define TEXT_TWO_TONE 2 /* bottom half in a darker shade */
 #define TEXT_SLANT 4    /* top half a pixel to the right */
 #define TEXT_DIGITS 8   /* the digits from src/font_digits.inc */
+#define TEXT_HEAVY 16   /* the thick face from src/font_heavy.inc */
 
 #endif

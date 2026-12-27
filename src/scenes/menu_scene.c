@@ -14,6 +14,7 @@
 #include <display.h>
 #include <enemy.h>
 #include <help_screen.h>
+#include <mode_fx.h>
 #include <rand.h>
 #include <rooms.h>
 #include <util.h>
@@ -54,7 +55,7 @@
 #define TITLE_BOTTOM_OFFSET_Y LINE_BIG(1) + TITLE_TOP_OFFSET_Y * 2
 #define PLAY_OFFSET_Y LINE_BIG(5)
 #define BEST_OFFSET_Y 110
-#define MODE_SELECT_OPTIONS_OFFSET_Y LINE_BIG(2)
+#define MODE_SELECT_OPTIONS_OFFSET_Y 24
 
 #define TITLE_INNER_W SCREEN_W - 1
 #define TITLE_INNER_H LINE_BIG(2) + (TITLE_TOP_OFFSET_Y * 2) + 2
@@ -74,13 +75,15 @@
 #define WALKER_MIN_X (WALKER_MARGIN + SHADOW_GAP)
 #define WALKER_MAX_X (SCREEN_W - IMG_char_right_width - WALKER_MARGIN)
 
-#define OPTION_ROW_HEIGHT 16
-#define OPTION_BAR_X 14
-#define OPTION_BAR_W 100
+#define OPTION_ROW_HEIGHT 15
+#define OPTION_BAR_X 20
+#define OPTION_BAR_W 88
+#define MARKER_W 2
+#define MARKER_H 8
 #define TITLE_LINE_Y 18
-#define DESC_TOP_Y 125
-#define DESC_BOTTOM_Y 154
-#define DESC_LINE_Y(i) (131 + (i) * 11)
+#define DESC_TOP_Y 115
+#define DESC_BOTTOM_Y 159
+#define DESC_LINE_Y(i) (119 + (i) * 9)
 
 #define HOME_TORCH_LEFT_X 10
 #define HOME_TORCH_RIGHT_X 111
@@ -90,7 +93,7 @@
 
 #define PILLAR_W 11
 #define PILLAR_Y 22
-#define PILLAR_H 100
+#define PILLAR_H 91
 #define MODE_TORCH_INSET 2
 #define MODE_TORCH_Y 56
 
@@ -108,6 +111,16 @@ static const uint8_t s_mode_select_option_sizes[] = {
 static const uint16_t s_mode_select_option_colours[] = {
     COLOUR_LIME,   COLOUR_YELLOW, COLOUR_RED,
     COLOUR_ORANGE, COLOUR_CYAN,   COLOUR_WHITE};
+
+/* each mode's lettering */
+static const uint8_t s_mode_styles[] = {
+    TEXT_HEAVY,
+    TEXT_HEAVY | TEXT_TWO_TONE,
+    TEXT_HEAVY | TEXT_TWO_TONE | TEXT_SLANT,
+    TEXT_HEAVY | TEXT_SLANT,
+    TEXT_PLAIN, /* Random's changes while it is selected */
+    TEXT_PLAIN};
+static uint8_t s_random_style = TEXT_PLAIN;
 
 CONFIG_TABLE cfg_u8 s_mode_values[3][3] = {
     /* coin chance %, time limit s, coin target */
@@ -161,14 +174,37 @@ static void s_render_best(void) {
 static void s_draw_mode_option(uint8_t i) {
   bool selected = (i == s_selected_option);
   uint16_t colour = s_mode_select_option_colours[i];
-  uint16_t bg = selected ? colour : COLOUR_BLACK;
   uint8_t y = MODE_SELECT_OPTIONS_OFFSET_Y + i * OPTION_ROW_HEIGHT;
   uint8_t len = s_mode_select_option_sizes[i];
 
-  fill_rect(OPTION_BAR_X, y - 1, OPTION_BAR_W, OPTION_ROW_HEIGHT, bg);
+  fill_rect(OPTION_BAR_X, y - 1, OPTION_BAR_W, OPTION_ROW_HEIGHT,
+            COLOUR_BLACK);
+  if (selected) { /* a marker each side: inverted, the lettering is lost */
+    fill_rect(OPTION_BAR_X, y + 3, MARKER_W, MARKER_H, COLOUR_WHITE);
+    fill_rect(OPTION_BAR_X + OPTION_BAR_W - MARKER_W, y + 3, MARKER_W,
+              MARKER_H, COLOUR_WHITE);
+  }
+
+  set_text_style(selected && i == MODE_SELECT_OPTION_RANDOM ? s_random_style
+                                                           : s_mode_styles[i]);
   print_text(s_mode_select_options[i], len, MODE_SELECT_SCALE,
-             CENTER_X(len, MODE_SELECT_SCALE), y,
-             selected ? COLOUR_BLACK : colour, bg);
+             CENTER_X(len, MODE_SELECT_SCALE), y, colour, COLOUR_BLACK);
+  set_text_style(TEXT_PLAIN);
+}
+
+/* Random can't make up its mind about its lettering */
+static void s_step_random_style(void) {
+  static uint32_t last_ms = 0;
+
+  if (s_selected_option != MODE_SELECT_OPTION_RANDOM ||
+      nucleo_f031k6_millis - last_ms < RANDOM_STYLE_MS)
+    return;
+  last_ms = nucleo_f031k6_millis;
+
+  s_random_style = sys_rand(0, 4) * TEXT_TWO_TONE; /* two-tone and slant */
+  if (sys_rand(0, 2))
+    s_random_style |= TEXT_HEAVY;
+  s_draw_mode_option(s_selected_option);
 }
 
 static void s_render_mode_desc(void) {
@@ -187,6 +223,8 @@ static void s_render_mode_desc(void) {
                  CENTER_X(line->len, MODE_DESC_SCALE), DESC_LINE_Y(i),
                  COLOUR_WHITE, COLOUR_BLACK);
   }
+
+  draw_mode_scene(s_selected_option);
 }
 
 static void s_draw_star(uint8_t i) {
@@ -283,9 +321,11 @@ static void SCENE_F(menu, s_render)() {
 
     break;
   case MENU_STATE_MODE_SELECT:
-    print_title(STRING(MODE_SELECT_TITLE), MODE_SELECT_SCALE,
+    set_text_style(TITLE_STYLE | TEXT_HEAVY);
+    print_text(STRING(MODE_SELECT_TITLE), MODE_SELECT_SCALE,
                CENTER_X(STR_MODE_SELECT_TITLE_LEN, MODE_SELECT_SCALE), 0,
                COLOUR_WHITE, COLOUR_BLACK);
+    set_text_style(TEXT_PLAIN);
     fill_rect(OPTION_BAR_X, TITLE_LINE_Y, OPTION_BAR_W, 1, COLOUR_WHITE);
 
     for (uint8_t i = 0; i < NUM_OPTIONS_MODE_SELECT; i++)
@@ -406,6 +446,8 @@ static void SCENE_F(menu, step)(const input_status *const input) {
     break;
   case MENU_STATE_MODE_SELECT: {
     step_torches();
+    step_mode_fx(s_mode_select_option_colours[s_selected_option]);
+    s_step_random_style();
 
     uint8_t previous = s_selected_option;
 
