@@ -64,9 +64,9 @@
 #endif
 
 /**
- * Print info-level debug message with file and line info
+ * Print info-level message. No file and line: they cost too much flash
  */
-#define DBG_INFO(fmt, ...) do { nucleo_f031k6_printf("[INFO] " fmt " (%s:%d)\n", ##__VA_ARGS__, __FILENAME__, __LINE__); } while (0)
+#define DBG_INFO(fmt, ...) do { nucleo_f031k6_printf("[INFO] " fmt "\n", ##__VA_ARGS__); } while (0)
 #endif
 
 #endif

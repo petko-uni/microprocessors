@@ -375,7 +375,6 @@ void set_up_mode(uint8_t mode) {
 
   switch (mode) {
   case MODE_SELECT_OPTION_ENDLESS:
-    DBG_INFO("Setting up Endless mode");
     set_coin_generation_chance(ENDLESS_COIN_PERCENT);
     set_infobox_start_time(0);
     set_infobox_coins(0);
@@ -383,7 +382,6 @@ void set_up_mode(uint8_t mode) {
 
     break;
   case MODE_SELECT_OPTION_RANDOM:
-    DBG_INFO("Setting up Random mode");
     set_coin_generation_chance(
         sys_rand(RANDOM_COIN_PERCENT_MIN, RANDOM_COIN_PERCENT_MAX + 1));
     set_infobox_start_time(
@@ -394,7 +392,6 @@ void set_up_mode(uint8_t mode) {
 
     break;
   default: {
-    DBG_INFO("Setting up preset mode %d", mode);
     const cfg_u8 *mode_values = s_mode_values[mode];
 
     set_coin_generation_chance(mode_values[0]);
@@ -474,6 +471,8 @@ static void SCENE_F(menu, step)(const input_status *const input) {
     break;
   }
   case MENU_STATE_HELP:
+    step_help_screen(input);
+
     if (input->trigger & BUTTON_ENTER) {
       s_state = MENU_STATE_HOME_MENU;
       SCENE_F(menu, s_render)();

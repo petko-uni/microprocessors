@@ -411,6 +411,8 @@
 #define SCENE_ENDLESS_MS 30u
 #define RANDOM_STYLE_MS 250u /* how often "Random" changes its lettering */
 
+#define HELP_FRAME_MS 30u /* help screen: per step of a scene */
+
 /* win and lose screens */
 #define DANCE_MS 220u     /* per pose of the hero */
 #define SPARKLE_MS 900u   /* between sparkles around the coin */

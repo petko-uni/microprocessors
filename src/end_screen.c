@@ -19,6 +19,7 @@
 #include <scenes.h>
 #include <scenes/menu_scene.h>
 #include <status.h>
+#include <util.h>
 #include <strings.h>
 #include <game_config.h>
 
@@ -123,14 +124,6 @@ static void s_show_options(void) {
     s_draw_option(i);
 }
 
-static uint8_t s_digits(uint16_t value) {
-  uint8_t digits = 1;
-  for (uint16_t limit = 10; value >= limit && digits < 5; limit *= 10)
-    digits++;
-
-  return digits;
-}
-
 /* "label value", with its left edge at x */
 static void s_draw_stat(const char *label, uint16_t value, uint8_t x, uint8_t y,
                         uint16_t colour) {
@@ -143,7 +136,7 @@ static void s_draw_stat(const char *label, uint16_t value, uint8_t x, uint8_t y,
 
 static void s_centre_stat(const char *label, uint16_t value, uint8_t y,
                           uint16_t colour) {
-  uint8_t chars = strlen(label) + 1 + s_digits(value);
+  uint8_t chars = strlen(label) + 1 + digit_count(value);
 
   s_draw_stat(label, value, (SCREEN_W - chars * STAT_PITCH + 2) / 2, y, colour);
 }
