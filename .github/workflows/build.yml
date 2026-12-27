@@ -39,4 +39,9 @@ jobs:
         run: pip install --upgrade platformio
 
       - name: Build all targets
-        run: make build
+        run: |
+          make build
+          make build TGT=debug
+
+          make desktop
+          make desktop DEBUG=1

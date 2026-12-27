@@ -45,6 +45,29 @@ This project uses PlatformIO, with a Makefile to make things easier:
 
 The last 1 KB of flash holds the high score, so the firmware must stay under 31,744 bytes.
 
+## Playing on a computer
+
+The same game builds for Windows, macOS and Linux using SDL2. Install a C compiler, make and SDL2:
+
+- Ubuntu or Debian: `sudo apt install build-essential libsdl2-dev`
+- macOS: `xcode-select --install`, then `brew install sdl2`
+- Windows: install [MSYS2](https://www.msys2.org), then in its UCRT64 terminal run `pacman -S make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-SDL2`
+
+Then run `make play` (or `make desktop` to build only). Add `DEBUG=1` for logging, after `make -C desktop clean`.
+
+| Key | Button |
+|---|---|
+| Arrows or WASD | Up, Down, Left, Right |
+| Enter or Space | Enter |
+| Esc | Quit |
+
+Everything in `src/` and `include/` is shared. Only the hardware layer differs: `desktop/platform.c` replaces the board drivers (`src/nucleo_f031k6/`, `st7735s.c`, `io.c` and `highscore.c`). A new hardware function needs a version in both.
+
 ### Not using VSCode?
 
-Run `make init` once to generate the data your editor needs for IntelliSense.
+Run `make init` to generate what clangd needs, and again after adding or removing source files. It writes two files:
+
+- `compile_commands.json` (from PlatformIO) for the game code and board drivers
+- `desktop/compile_commands.json` for the computer version. `make -C desktop compiledb` writes only this one
+
+clangd uses the one nearest to each file, so don't set `--compile-commands-dir`. Do pass `--query-driver=**/arm-none-eabi-gcc*,**/gcc*` so it can find the ARM headers.

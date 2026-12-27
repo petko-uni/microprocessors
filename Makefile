@@ -1,6 +1,13 @@
 TGT ?= release
 
-.PHONY: upload build
+.PHONY: upload build desktop play
+
+# the computer version (needs SDL2), see README.md
+desktop:
+	$(MAKE) -C desktop
+
+play:
+	$(MAKE) -C desktop run
 
 clean:
 	platformio -f -c vim run -v --target clean 
@@ -13,3 +20,4 @@ upload:
 
 init:
 	platformio -f -c vim run -v --target compiledb -e $(TGT)
+	-$(MAKE) -C desktop compiledb   # skipped with an error if SDL2 is missing
