@@ -85,8 +85,6 @@
 #define STR_INFOBOX_TITLE_BEST    "Best"       // Label over the best score, in Endless
 #define STR_INFOBOX_TITLE_BEST_LEN LEN(STR_INFOBOX_TITLE_BEST) // Length of the best score label
 
-#define STR_INFOBOX_TIME_SUFFIX_S "s"          // Suffix character for seconds in the time display
-#define STR_INFOBOX_TIME_SUFFIX_S_LEN LEN(STR_INFOBOX_TIME_SUFFIX_S) // Length of the seconds suffix
 
 // ===== Pause menu =====
 

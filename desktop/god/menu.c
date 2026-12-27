@@ -573,6 +573,13 @@ static void s_build(void) {
 
 static uint32_t s_canvas[CANVAS_H][CANVAS_W];
 
+/* the menu keeps lower case, whatever the game is set to */
+#undef FONT_LOWERCASE
+#define FONT_LOWERCASE 1
+static const uint8_t s_menu_font[] = {
+#include "font_main.inc"
+};
+
 static void s_box(int x, int y, int w, int h, uint32_t rgb) {
   for (int j = y; j < y + h; j++)
     for (int i = x; i < x + w; i++)
@@ -581,7 +588,7 @@ static void s_box(int x, int y, int w, int h, uint32_t rgb) {
 
 static void s_write(int x, int y, const char *text, uint32_t rgb) {
   for (; *text && x + CHAR_W <= CANVAS_W; text++, x += CHAR_W) {
-    const uint8_t *glyph = &font5x7[(*text - 32) * FONT_WIDTH];
+    const uint8_t *glyph = &s_menu_font[(*text - 32) * FONT_WIDTH];
 
     for (int col = 0; col < FONT_WIDTH; col++)
       for (int bit = 0; bit < FONT_HEIGHT; bit++)

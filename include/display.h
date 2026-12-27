@@ -89,6 +89,18 @@ void print_text(const char *text, uint8_t len, uint8_t scale, uint8_t x, uint8_t
                 uint16_t fgColour, uint16_t bgColour);
 
 /**
+ * Set how text is drawn from now on
+ * @param style TEXT_ values from font5x7.h, added together
+ */
+void set_text_style(uint8_t style);
+
+/**
+ * print_text in TITLE_STYLE, for headings
+ */
+void print_title(const char *text, uint8_t len, uint8_t scale, uint8_t x,
+                 uint8_t y, uint16_t fgColour, uint16_t bgColour);
+
+/**
  * Print numeric value to display using bitmap font
  * @param number Number to print
  * @param scale Font scale factor

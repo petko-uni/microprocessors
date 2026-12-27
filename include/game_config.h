@@ -19,6 +19,7 @@
 
 #include <colours.h> /* IWYU pragma: keep */
 #include <config_types.h>
+#include <font5x7.h> /* IWYU pragma: keep */
 #include <notes.h>   /* IWYU pragma: keep */
 
 /* turns a number setting into text, for messages that quote it */
@@ -73,7 +74,7 @@
  * Medium half (rounded down) and Endless works up to this many. Each one
  * costs a little RAM.
  */
-#define MAX_ENEMIES 9
+#define MAX_ENEMIES 5
 
 /*
  * How many of MAX_ENEMIES are ambushers (red outline), which aim ahead of
@@ -405,6 +406,12 @@
 #define DANCE_MS 220u     /* per pose of the hero */
 #define SPARKLE_MS 900u   /* between sparkles around the coin */
 #define PROMPT_BLINK_MS 500u
+
+/* text. 0 draws everything in capitals and saves flash */
+#define FONT_LOWERCASE 0
+/* styles from font5x7.h, added with |, or TEXT_PLAIN */
+#define TITLE_STYLE TEXT_TWO_TONE /* headings */
+#define HUD_STYLE TEXT_DIGITS                   /* coins and timer */
 
 /* =========================================================================
  * 9. Input

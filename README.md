@@ -73,6 +73,10 @@ Run `make init` to generate what clangd needs, and again after adding or removin
 
 clangd uses the one nearest to each file, so don't set `--compile-commands-dir`. Do pass `--query-driver=**/arm-none-eabi-gcc*,**/gcc*` so it can find the ARM headers.
 
+### Text and fonts
+
+Text is drawn by `src/text.c`, in capitals. In `include/game_config.h`, `TITLE_STYLE` and `HUD_STYLE` pick how headings and the info box look, from the styles in `include/font5x7.h` (bold, two-tone, slant and the second set of digits), and `FONT_LOWERCASE 1` brings back lower case for about 150 bytes. Glyphs are in `src/font_main.inc` (a byte per column) and `src/font_digits.inc` (drawn row by row).
+
 ### Your own settings (computer only)
 
 To change settings without editing `include/game_config.h`, copy `desktop/overrides.example.cfg` to `desktop/overrides.cfg`, put your changes in it and start the game. No rebuild is needed.

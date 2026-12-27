@@ -108,7 +108,7 @@ static void s_draw_loss_stats(void) {
   highscore_submit(coins); /* only saved if it is a record */
 
   if (coins > get_start_best())
-    print_text("NEW BEST!", 9, TITLE_SCALE, (SCREEN_W - 9 * 12 + 2) / 2,
+    print_title("NEW BEST!", 9, TITLE_SCALE, (SCREEN_W - 9 * 12 + 2) / 2,
                LOSS_STAT_Y + 2 * LOSS_STAT_GAP, COLOUR_LIME, COLOUR_BLACK);
   else
     s_centre_stat("Best", highscore_get(), LOSS_STAT_Y + 2 * LOSS_STAT_GAP,
@@ -133,7 +133,7 @@ void draw_end_screen(bool won) {
   draw_torches(TORCH_LEFT_X, TORCH_RIGHT_X, TORCH_Y);
 
   if (won) {
-    print_text(STRING(END_WIN), TITLE_SCALE,
+    print_title(STRING(END_WIN), TITLE_SCALE,
                CENTER_X(STR_END_WIN_LEN, TITLE_SCALE), TITLE_Y, COLOUR_GREEN,
                COLOUR_BLACK);
     print_text(STRING(END_WIN_SUB), TEXT_SCALE,
@@ -145,7 +145,7 @@ void draw_end_screen(bool won) {
                 COLOUR_GOLD);
     s_draw_stat("Floor", get_floor(), WIN_FLOOR_X, WIN_STAT_Y, COLOUR_WHITE);
   } else {
-    print_text(STRING(END_LOSE), TITLE_SCALE,
+    print_title(STRING(END_LOSE), TITLE_SCALE,
                CENTER_X(STR_END_LOSE_LEN, TITLE_SCALE), TITLE_Y, COLOUR_RED,
                COLOUR_BLACK);
     if (get_lives() == 0)

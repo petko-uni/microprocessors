@@ -89,20 +89,20 @@ static void s_render_time(void) {
   uint16_t colour = left > TEMPO_LOW_1_S   ? COLOUR_LIME
                     : left > TEMPO_LOW_3_S ? COLOUR_GOLD
                                            : COLOUR_RED;
-  uint8_t x = RIGHT_END + 2 - (digit_count(left) + 1) * PITCH;
+  uint8_t x = RIGHT_END + 2 - digit_count(left) * PITCH;
 
   /* wipe the digit left behind when the number gets shorter */
   fill_rect(x - PITCH, VALUE_Y, PITCH, FONT_HEIGHT * 2, COLOUR_BLACK);
   print_number(left, 2, x, VALUE_Y, colour, COLOUR_BLACK);
-  print_text(STRING(INFOBOX_TIME_SUFFIX_S), 2, RIGHT_END + 2 - PITCH, VALUE_Y,
-             colour, COLOUR_BLACK);
   s_bar(RIGHT_X, left, s_infobox_time, colour);
 }
 
 static void s_try_render_infobox_data(void) {
   if (s_should_render_infobox && !message_showing()) {
+    set_text_style(HUD_STYLE);
     s_render_time(); /* first: its wipe can reach the coins */
     s_render_coins();
+    set_text_style(TEXT_PLAIN);
     s_should_render_infobox = false;
   }
 }

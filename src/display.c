@@ -13,10 +13,8 @@
 
 #include <debug.h>
 #include <display.h>
-#include <font5x7.h>
 #include <images_data.h>
 #include <st7735s.h>
-#include <util.h>
 
 
 //================================ DRAWING
@@ -69,59 +67,6 @@ void put_image(uint8_t x, uint8_t y, uint8_t width, uint8_t height,
   }
 
   st7735s_bufw_end();
-}
-
-#define CHAR_GAP 2
-
-void print_text(const char *text, uint8_t len, uint8_t scale, uint8_t x,
-                uint8_t y, uint16_t fgColour, uint16_t bgColour) {
-  if (scale == 0)
-    scale = 1;
-  if (len == 0)
-    len = strlen_custom(text);
-  if (len == 0)
-    return;
-
-  uint8_t w = FONT_WIDTH * scale;
-  uint8_t h = FONT_HEIGHT * scale;
-
-  if (fgColour == bgColour) {
-    fill_rect(x, y, len * (w + CHAR_GAP) - CHAR_GAP, h, fgColour);
-    return;
-  }
-
-  for (uint8_t i = 0; i < len; i++, x += w + CHAR_GAP) {
-    if (x + w > SCREEN_W)
-      break;
-
-    char c = text[i];
-    if (c < 32 || c > 126)
-      c = '?';
-
-    const uint8_t *glyph = &font5x7[FONT_WIDTH * (c - 32)];
-
-    s_open_aperture(x, y, x + w - 1, y + h - 1);
-    st7735s_ramwr();
-    st7735s_bufw_beg();
-
-    for (uint8_t py = 0; py < h; py++) {
-      uint8_t mask = 1 << ((unsigned)py / scale);
-
-      for (uint8_t px = 0; px < w; px++)
-        st7735s_bufw16(
-            (glyph[(unsigned)px / scale] & mask) ? fgColour : bgColour, 1);
-    }
-
-    st7735s_bufw_end();
-  }
-}
-
-void print_number(uint16_t number, uint8_t scale, uint8_t x, uint8_t y,
-                  uint16_t fgColour, uint16_t bgColour) {
-  char buf[6];
-  itoa(number, buf, 10);
-
-  print_text(buf, 0, scale, x, y, fgColour, bgColour);
 }
 
 void draw_rect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint16_t colour) {

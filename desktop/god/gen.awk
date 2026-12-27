@@ -4,6 +4,7 @@
 BEGIN {
   skip["GAME_CONFIG_H_"] = skip["ITEM_TABLE_SIZE"] = 1
   skip["CHEST_SLOW"] = skip["CHEST_PENALTY"] = 1
+  skip["FONT_LOWERCASE"] = 1 # changes the size of the font: build time only
   n = 0; sections = 0
 }
 # notes.h and colours.h: names that overrides.cfg may use as values
