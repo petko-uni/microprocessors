@@ -6,12 +6,20 @@ GAME := $(BUILD)/dungeon
 
 # every game source except the ones that drive hardware (platform.c replaces them)
 HARDWARE := ../src/st7735s.c ../src/io.c ../src/highscore.c
-SOURCES := platform.c $(filter-out $(HARDWARE),$(wildcard ../src/*.c ../src/scenes/*.c))
-HEADERS := $(wildcard include/*.h ../include/*.h ../include/*/*.h)
+# god mode (Shift) wraps some of them, to reach their internals
+WRAPPED := $(addprefix ../src/,enemy.c items.c rooms.c room_types.c infobox.c \
+	status.c help_screen.c scenes.c scenes/game_scene.c scenes/menu_scene.c)
+SOURCES := platform.c $(wildcard god/*.c) \
+	$(filter-out $(HARDWARE) $(WRAPPED),$(wildcard ../src/*.c ../src/scenes/*.c))
+HEADERS := $(wildcard include/*.h god/*.h ../include/*.h ../include/*/*.h)
+# every number in game_config.h, turned into a variable
+GENERATED := $(BUILD)/god_config.h
 
 # char is unsigned on the board, so make it unsigned here too
 CFLAGS += -std=gnu11 -O2 -Wall -Wextra -funsigned-char
-CFLAGS += -Iinclude -I../include -include compat.h $(shell $(SDL_CONFIG) --cflags | sed 's/-Dmain=SDL_main//')
+# the settings are variables here, so signed, unlike the board's constants
+CFLAGS += -Wno-sign-compare
+CFLAGS += -Iinclude -I../include -I../src -Igod -I$(BUILD) -include compat.h -include god_config.h $(shell $(SDL_CONFIG) --cflags | sed 's/-Dmain=SDL_main//')
 # on Windows, leave out SDL's own main() and keep a console for messages
 LDLIBS += $(filter-out -lSDL2main -mwindows -lmingw32 -Dmain=SDL_main,$(shell $(SDL_CONFIG) --libs))
 
@@ -23,8 +31,11 @@ endif
 
 all: $(GAME)
 
-$(GAME): $(SOURCES) $(HEADERS) Makefile
+$(GENERATED): ../include/game_config.h god/gen.awk
 	@mkdir -p $(BUILD)
+	awk -v out=$(BUILD) -f god/gen.awk $<
+
+$(GAME): $(SOURCES) $(WRAPPED) $(HEADERS) $(GENERATED) Makefile
 	$(CC) $(CFLAGS) $(SOURCES) -o $@ $(LDFLAGS) $(LDLIBS)
 
 run: $(GAME)
@@ -43,7 +54,7 @@ native = $(1)
 endif
 DB_FLAGS = $(foreach f,$(CFLAGS),$(if $(filter -I/%,$f),-I$(call native,$(patsubst -I%,%,$f)),$f))
 
-compiledb:
+compiledb: $(GENERATED)
 	@printf '[{"directory": "%s", "file": "platform.c", "command": "%s"}]\n' \
 		'$(call native,$(CURDIR))' '$(CC) $(DB_FLAGS) -c platform.c' > compile_commands.json
 	@echo Wrote desktop/compile_commands.json

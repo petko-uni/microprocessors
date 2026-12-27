@@ -47,14 +47,14 @@ static const uint8_t s_icons[ITEM_NONE][ICON_SIZE] = {
     {0x0c, 0x18, 0x10, 0x3c, 0x7e, 0xff, 0xff, 0x3c},  /* bait */
     {0x00, 0x7e, 0xff, 0x00, 0xe7, 0xff, 0xff, 0xff}}; /* chest */
 
-static const uint16_t s_colours[ITEM_NONE] = {
+CONFIG_TABLE uint16_t s_colours[ITEM_NONE] = {
     SHIELD_COLOUR, HOURGLASS_COLOUR, FREEZE_COLOUR, MAP_ITEM_COLOUR,
     BOOTS_COLOUR,  LURE_COLOUR, CHEST_COLOUR};
 
-static const uint8_t s_choices[][ITEM_TABLE_SIZE] = {
+CONFIG_TABLE uint8_t s_choices[][ITEM_TABLE_SIZE] = {
     {EASY_ITEM_TABLE}, {MEDIUM_ITEM_TABLE}, {HARD_ITEM_TABLE}};
 
-static const uint8_t s_chest[ITEM_TABLE_SIZE] = {CHEST_TABLE};
+CONFIG_TABLE uint8_t s_chest[ITEM_TABLE_SIZE] = {CHEST_TABLE};
 
 /* a short list would quietly fill the gaps with shields */
 #define CHECK_TABLE(t)                                                         \
@@ -65,7 +65,7 @@ CHECK_TABLE(MEDIUM_ITEM_TABLE);
 CHECK_TABLE(HARD_ITEM_TABLE);
 CHECK_TABLE(CHEST_TABLE);
 
-static uint8_t s_room[ITEMS_PER_FLOOR], s_type[ITEMS_PER_FLOOR];
+static uint8_t s_room[ITEM_CAPACITY], s_type[ITEM_CAPACITY];
 static bool s_shield = false;
 static uint16_t s_freeze_ms, s_boots_ms, s_slow_ms, s_lure_ms;
 static uint8_t s_lure_room;

@@ -53,7 +53,7 @@ static const uint16_t s_spike_colours[] = {COLOUR_GRAY, COLOUR_SILVER,
                                            COLOUR_RED};
 
 /* rooms of each type, in the order of room_type_t */
-static uint8_t s_rooms[NUM_SPECIAL];
+static uint8_t s_rooms[SPECIAL_ROOM_CAPACITY];
 static uint16_t s_cycle_ms = 0;
 static uint32_t s_last_ms = 0, s_paint_ms = 0;
 static uint8_t s_painted_x, s_painted_y; /* where the player was */

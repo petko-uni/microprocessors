@@ -109,7 +109,7 @@ static const uint16_t s_mode_select_option_colours[] = {
     COLOUR_LIME,   COLOUR_YELLOW, COLOUR_RED,
     COLOUR_ORANGE, COLOUR_CYAN,   COLOUR_WHITE};
 
-static const uint8_t s_mode_values[3][3] = {
+CONFIG_TABLE uint8_t s_mode_values[3][3] = {
     /* coin chance %, time limit s, coin target */
     {EASY_COIN_PERCENT, EASY_TIME_S, EASY_COIN_TARGET},
     {MEDIUM_COIN_PERCENT, MEDIUM_TIME_S, MEDIUM_COIN_TARGET},
@@ -140,7 +140,7 @@ static const uint8_t s_stars[][2] = {
     {66, 134}, {110, 125}, {12, 124}, {91, 130},  {98, 121}, {120, 132}};
 
 /* off -> dim -> bright -> dim */
-static const uint16_t s_star_colours[] = {COLOUR_BLACK, STAR_DIM_COLOUR,
+CONFIG_TABLE uint16_t s_star_colours[] = {COLOUR_BLACK, STAR_DIM_COLOUR,
                                           COLOUR_WHITE, STAR_DIM_COLOUR};
 static uint8_t s_star_phase[NUM_STARS];
 

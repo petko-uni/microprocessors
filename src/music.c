@@ -35,7 +35,7 @@ static uint32_t s_effect_end_time = 0;
 
 /* Tempo adjustment based on time remaining */
 static uint16_t s_tempo_multiplier =
-    TEMPO_NORMAL_PERCENT; /* Percentage: 100 = normal, 150 = 1.5x speed */
+    TEMPO_AT_START; /* Percentage: 100 = normal, 150 = 1.5x speed */
 
 static const music_note *s_current_note(void) {
   return &s_current_track->phrases[s_phrase_index]->notes[s_note_index];

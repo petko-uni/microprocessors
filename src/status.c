@@ -35,7 +35,7 @@
 static const uint8_t s_heart[ICON_SIZE] = {0x6c, 0xfe, 0xfe, 0xfe,
                                            0x7c, 0x38, 0x10, 0x00};
 
-static uint8_t s_lives = MAX_LIVES, s_streak = 0;
+static uint8_t s_lives = LIVES_AT_START, s_streak = 0;
 static uint16_t s_message_ms = 0, s_streak_ms = 0;
 static uint32_t s_last_ms = 0;
 static uint16_t s_start_best = 0;

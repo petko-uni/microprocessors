@@ -101,10 +101,10 @@ static const area_t s_doors[SIDE_COUNT] = {{TILE, 0, TILE, 1},
                                            {TILE, ROOM_PIXELS, TILE, 1}};
 
 /* one bit per room, one byte per row */
-static uint8_t s_open_north[MAP_SIZE];
-static uint8_t s_open_west[MAP_SIZE];
-static uint8_t s_coins[MAP_SIZE];
-static uint8_t s_visited[MAP_SIZE];
+static uint8_t s_open_north[MAP_CAPACITY];
+static uint8_t s_open_west[MAP_CAPACITY];
+static uint8_t s_coins[MAP_CAPACITY];
+static uint8_t s_visited[MAP_CAPACITY];
 
 static uint8_t s_x, s_y; /* current room */
 static uint8_t s_floor = 1;
@@ -198,8 +198,8 @@ bool take_map_request(void) {
 /* breadth first search outwards from the target until it touches `from` */
 uint8_t next_room_towards(uint8_t from, uint8_t to, uint8_t *side) {
   static const int8_t offset[SIDE_COUNT] = {-ROOM_STRIDE, -1, 1, ROOM_STRIDE};
-  uint8_t queue[MAP_SIZE * MAP_SIZE];
-  uint8_t seen[MAP_SIZE] = {0};
+  uint8_t queue[MAP_CAPACITY * MAP_CAPACITY];
+  uint8_t seen[MAP_CAPACITY] = {0};
   uint8_t head = 0, tail = 0;
 
   queue[tail++] = to;

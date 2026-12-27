@@ -466,6 +466,22 @@
 #define CORE_COLOUR RGB(255, 220, 80) /* middle of the flame */
 
 /* =========================================================================
+ * Room to grow
+ *
+ * Not settings: the desktop god mode redefines these so it can change the
+ * values above while the game runs. On the board they are the same thing.
+ * ========================================================================= */
+#define ENEMY_CAPACITY MAX_ENEMIES
+#define MAP_CAPACITY MAP_SIZE
+#define ITEM_CAPACITY ITEMS_PER_FLOOR
+#define SPECIAL_ROOM_CAPACITY                                                  \
+  (TREASURE_ROOMS + SHRINE_ROOMS + SPIKE_ROOMS + WEB_ROOMS)
+#define CONFIG_TABLE static const /* a table built from settings */
+#define LIVES_AT_START MAX_LIVES  /* for variables set before main */
+#define TEMPO_AT_START TEMPO_NORMAL_PERCENT
+#define ENDLESS_COUNT(n) (n)      /* enemies on an Endless floor */
+
+/* =========================================================================
  * Limit checks
  * ========================================================================= */
 _Static_assert(EASY_TIME_S >= 1 && EASY_TIME_S <= 255 && MEDIUM_TIME_S >= 1 &&

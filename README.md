@@ -72,3 +72,20 @@ Run `make init` to generate what clangd needs, and again after adding or removin
 - `desktop/compile_commands.json` for the computer version. `make -C desktop compiledb` writes only this one
 
 clangd uses the one nearest to each file, so don't set `--compile-commands-dir`. Do pass `--query-driver=**/arm-none-eabi-gcc*,**/gcc*` so it can find the ARM headers.
+
+### God mode (computer only)
+
+Press **Shift** while playing to open a menu. The game waits while it is open.
+
+- **Player:** invincibility, lives, coins, time, stop the timer, speed, the key
+- **Items:** give yourself one, place one in the room, clear the floor, how long effects last
+- **Enemies:** freeze, spawn, remove, how many, speed
+- **Map:** teleport, change floor, open or close doors, change the room's type, move the key or exit, floor size
+- **Item spawn tables:** what each difficulty and the chest can produce
+- **All settings:** every number in `include/game_config.h`
+
+Arrows move and change values (Ctrl for 10 at a time, PgUp/PgDn for 100), Enter picks, Backspace goes back, Shift closes. On a setting, Enter puts its default back.
+
+Changes last until you quit; nothing is written to the files. Once the menu has been opened, that run's score isn't saved as a high score.
+
+New numbers added to `game_config.h` appear in the menu on the next build. A new table or array that is built from a setting may also need a change in `desktop/god/`.

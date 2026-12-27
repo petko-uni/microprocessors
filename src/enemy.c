@@ -50,7 +50,7 @@ typedef struct level {
   uint16_t respawn_ms; /* time before one appears again */
 } level_t;
 
-static const level_t s_levels[] = {
+CONFIG_TABLE level_t s_levels[] = {
     {EASY_ENEMY_COUNT, EASY_ENEMY_MOVE_MS, EASY_ENEMY_PENALTY_S,
      EASY_ENEMY_WAIT_MS, EASY_ENEMY_HOP_MS, EASY_ENEMY_RESPAWN_MS},
     {MEDIUM_ENEMY_COUNT, MEDIUM_ENEMY_MOVE_MS, MEDIUM_ENEMY_PENALTY_S,
@@ -71,7 +71,7 @@ static const uint8_t s_start_pos[][2] = {{46, 46}, {72, 72}, {72, 46},
                                          {46, 72}, {59, 59}, {59, 46},
                                          {59, 72}, {46, 59}, {72, 59}};
 
-_Static_assert(MAX_ENEMIES >= 1 && MAX_ENEMIES <= LEN_OF(s_start_pos),
+_Static_assert(ENEMY_CAPACITY >= 1 && ENEMY_CAPACITY <= LEN_OF(s_start_pos),
                "MAX_ENEMIES must be 1 to 9");
 
 typedef struct enemy {
@@ -89,7 +89,7 @@ static const char s_body[BODY_ROWS][ENEMY_W + 1] = {
 static const char s_tail[2][TAIL_ROWS][ENEMY_W + 1] = {
     {".EBBEEBBE.", ".E.E..E.E."}, {".EBEBBEBE.", "E..E..E..E"}};
 
-static enemy_t s_enemies[MAX_ENEMIES];
+static enemy_t s_enemies[ENEMY_CAPACITY];
 static enemy_difficulty_t s_difficulty = ENEMY_EASY;
 static uint8_t s_last_x, s_last_y; /* player position, for the ambusher */
 static int8_t s_head_x, s_head_y;  /* which way the player is going */
@@ -115,7 +115,8 @@ static const level_t *s_endless_level(void) {
   uint8_t floors = get_floor() - 1;
   uint8_t step = floors < ENDLESS_RAMP_FLOORS ? floors : ENDLESS_RAMP_FLOORS;
 
-  level.count = floors < MAX_ENEMIES ? floors + 1 : MAX_ENEMIES;
+  level.count =
+      ENDLESS_COUNT(floors < MAX_ENEMIES ? floors + 1 : MAX_ENEMIES);
   level.move_ms = ENDLESS_BASE_MOVE_MS - ENDLESS_STEP_MOVE_MS * step;
   level.penalty_s = ENDLESS_BASE_PENALTY_S + ENDLESS_STEP_PENALTY_S * step;
   level.wait_ms = ENDLESS_BASE_WAIT_MS - ENDLESS_STEP_WAIT_MS * step;

@@ -20,6 +20,7 @@
 #include <stdio.h>
 
 #include <display.h>
+#include <god.h>
 #include <highscore.h>
 #include <io.h>
 #include <nucleo_f031k6/adc.h>
@@ -50,6 +51,7 @@ static bool s_inverted = false;
 
 static uint32_t s_frequency = 0, s_phase = 0, s_audio_ms = 0;
 static uint8_t s_pressed = 0; /* key presses not yet read */
+static bool s_god_wanted = false;
 
 static void s_fail(const char *what) {
   fprintf(stderr, "%s: %s\n", what, SDL_GetError());
@@ -95,6 +97,9 @@ static void s_handle_events(void) {
     if (event.type == SDL_KEYDOWN && !event.key.repeat) {
       if (event.key.keysym.scancode == SDL_SCANCODE_ESCAPE)
         s_quit();
+      if (event.key.keysym.scancode == SDL_SCANCODE_LSHIFT ||
+          event.key.keysym.scancode == SDL_SCANCODE_RSHIFT)
+        s_god_wanted = true;
       s_pressed |= s_button_for(event.key.keysym.scancode);
     }
   }
@@ -284,6 +289,15 @@ bool read_latest_input(input_status *status) {
   s_handle_events();
   nucleo_f031k6_millis = SDL_GetTicks();
 
+  if (s_god_wanted) {
+    s_god_wanted = false;
+    if (god_can_open()) {
+      play_nucleo_f031k6_sound(0);
+      god_menu(s_window, s_renderer);
+      s_pressed = 0;
+    }
+  }
+
   const Uint8 *keys = SDL_GetKeyboardState(NULL);
   uint8_t held = s_pressed; /* so a very quick tap still counts */
   for (int key = 0; key < SDL_NUM_SCANCODES; key++)
@@ -332,7 +346,7 @@ uint16_t highscore_get(void) {
 }
 
 void highscore_submit(uint16_t score) {
-  if (score <= highscore_get())
+  if (god_used() || score <= highscore_get()) /* no cheated high scores */
     return;
 
   FILE *file = fopen(s_score_path(), "w");
