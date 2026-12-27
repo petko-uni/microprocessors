@@ -4,7 +4,7 @@ name: Web version
 
 on:
   push:
-    branches: [main, master]
+    branches: game-project
   workflow_dispatch:
 
 permissions:
