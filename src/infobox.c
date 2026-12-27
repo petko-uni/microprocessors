@@ -174,7 +174,7 @@ void submit_endless_score(void) {
 }
 
 void set_infobox_coins(cfg_u8 coins) {
-  DBG_INFO("Setting infobox coin target to %d", coins);
+  DBG_TRACE("Setting infobox coin target to %d", coins);
   s_infobox_coins_target = coins;
 
   s_should_render_infobox = true;
@@ -186,7 +186,7 @@ uint16_t get_infobox_coins(void)
 }
 
 void set_infobox_start_time(uint16_t time) {
-  DBG_INFO("Setting infobox start time to %d seconds", time);
+  DBG_TRACE("Setting infobox start time to %d seconds", time);
   s_infobox_time = time;
   s_infobox_time_tick = time;
 

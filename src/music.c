@@ -120,7 +120,7 @@ void play_music(const music_track *track) {
   if (s_effect_frequency == 0)
     s_play(s_current_note()->frequency);
 
-  DBG_INFO("Starting music track with %d phrases", track->length);
+  DBG_TRACE("Starting music track with %d phrases", track->length);
 }
 
 void stop_music(void) {
@@ -132,7 +132,7 @@ void stop_music(void) {
     s_play(0);
   }
 
-  DBG_INFO("Music stopped");
+  DBG_TRACE("Music stopped");
 }
 
 void step_music(void) {
@@ -205,7 +205,7 @@ void play_sound_effect(uint32_t frequency, uint16_t duration) {
 
   s_play(frequency);
 
-  DBG_INFO("Playing sound effect: %dHz for %dms", frequency, duration);
+  DBG_TRACE("Playing sound effect: %dHz for %dms", frequency, duration);
 }
 
 void set_music_tempo_by_time(uint16_t time_remaining) {

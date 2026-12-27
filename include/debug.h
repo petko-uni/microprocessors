@@ -40,16 +40,11 @@
  */
 #define DBG_INIT() do { init_nucleo_f031k6_serial(); } while (0);
 
-/**
- * Extract filename from full path for logging
- */
-#define __FILENAME__ (__builtin_strrchr(__FILE__, '/') ? __builtin_strrchr(__FILE__, '/') + 1 : __FILE__)
-
 #if LOGLEVEL == LOGLEVEL_DEBUG
 /**
  * Print debug-level debug message with file and line info
  */
-#define DBG_DEBUG(fmt, ...) do { nucleo_f031k6_printf("[DEBUG] " fmt " (%s:%d)\n", ##__VA_ARGS__, __FILENAME__, __LINE__); } while (0)
+#define DBG_DEBUG(fmt, ...) do { nucleo_f031k6_printf("[DEBUG] " fmt "\n", ##__VA_ARGS__); } while (0)
 #else
 #define DBG_DEBUG(...)
 #endif
@@ -58,7 +53,7 @@
 /**
  * Print trace-level debug message with file and line info
  */
-#define DBG_TRACE(fmt, ...) do { nucleo_f031k6_printf("[TRACE] " fmt " (%s:%d)\n", ##__VA_ARGS__, __FILENAME__, __LINE__); } while (0)
+#define DBG_TRACE(fmt, ...) do { nucleo_f031k6_printf("[TRACE] " fmt "\n", ##__VA_ARGS__); } while (0)
 #else
 #define DBG_TRACE(...)
 #endif

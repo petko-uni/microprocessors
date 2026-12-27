@@ -450,7 +450,7 @@ void render_current_room(void) {
 }
 
 void set_coin_generation_chance(uint8_t percentage) {
-  DBG_INFO("Setting coin generation chance to %d%%", percentage);
+  DBG_TRACE("Setting coin generation chance to %d%%", percentage);
   s_coin_chance = percentage;
 }
 

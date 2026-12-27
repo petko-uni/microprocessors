@@ -86,6 +86,12 @@
 #define NUM_AMBUSHERS 2
 
 /*
+ * Boss settings for Endless mode.
+ */
+#define BOSS_FLOOR_EVERY 3     /* Endless floors with a boss; 0 turns it off */
+#define BOSS_EDGE COLOUR_RED   /* the boss's outline */
+
+/*
  * Settings for each difficulty:
  *   COUNT       enemies alive at once, at most MAX_ENEMIES. 0 turns them off.
  *   MOVE_MS     time per pixel, 1 to 255. LOWER IS FASTER. The player takes

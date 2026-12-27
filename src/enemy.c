@@ -8,6 +8,7 @@
 #include <character.h>
 #include <display.h>
 #include <enemy.h>
+#include <game_config.h>
 #include <infobox.h>
 #include <items.h>
 #include <music.h>
@@ -17,7 +18,6 @@
 #include <st7735s.h>
 #include <status.h>
 #include <util.h>
-#include <game_config.h>
 
 /* change these two to set how many enemies there can be, and of which kind */
 
@@ -117,8 +117,7 @@ static const level_t *s_endless_level(void) {
   uint8_t floors = get_floor() - 1;
   uint8_t step = floors < ENDLESS_RAMP_FLOORS ? floors : ENDLESS_RAMP_FLOORS;
 
-  level.count =
-      ENDLESS_COUNT(floors < MAX_ENEMIES ? floors + 1 : MAX_ENEMIES);
+  level.count = ENDLESS_COUNT(floors < MAX_ENEMIES ? floors + 1 : MAX_ENEMIES);
   level.move_ms = ENDLESS_BASE_MOVE_MS - ENDLESS_STEP_MOVE_MS * step;
   level.penalty_s = ENDLESS_BASE_PENALTY_S + ENDLESS_STEP_PENALTY_S * step;
   level.wait_ms = ENDLESS_BASE_WAIT_MS - ENDLESS_STEP_WAIT_MS * step;
@@ -216,6 +215,12 @@ void draw_shadow(uint8_t x, uint8_t y, bool ambusher, uint8_t look_x,
   s_draw_figure(x, y, ambusher ? AMBUSHER_EDGE : CHASER_EDGE, look_x, look_y);
 }
 
+/* the first shadow leads every BOSS_FLOOR_EVERY-th floor of Endless */
+static bool s_is_boss(const enemy_t *e) {
+  return BOSS_FLOOR_EVERY && e == s_enemies && s_difficulty == ENEMY_ENDLESS &&
+         get_floor() % (BOSS_FLOOR_EVERY ? BOSS_FLOOR_EVERY : 1) == 0;
+}
+
 static void s_render(const enemy_t *e) {
   if (!e->active || !e->on_screen || !e->visible)
     return;
@@ -224,6 +229,8 @@ static void s_render(const enemy_t *e) {
 
   /* eyes follow the player */
   uint16_t edge = IS_AMBUSHER(e) ? AMBUSHER_EDGE : CHASER_EDGE;
+  if (s_is_boss(e))
+    edge = BOSS_EDGE;
   if (freeze_tint())
     edge = FROZEN_EDGE;
 
@@ -259,8 +266,8 @@ static bool s_try_step(enemy_t *e, bool x_axis, uint8_t tx, uint8_t ty) {
     return false;
 
   for (uint8_t i = 0; i < MAX_ENEMIES; i++)
-    if (ENEMIES_BLOCK && &s_enemies[i] != e && s_enemies[i].active && s_enemies[i].on_screen &&
-        s_hits(&next, &s_enemies[i].body))
+    if (ENEMIES_BLOCK && &s_enemies[i] != e && s_enemies[i].active &&
+        s_enemies[i].on_screen && s_hits(&next, &s_enemies[i].body))
       return false;
 
   /* clear only the strip left behind: the redraw covers the rest (no flicker)
@@ -355,7 +362,11 @@ static void s_hit_player(enemy_t *e) {
   e->active = false;
   e->next_ms = nucleo_f031k6_millis + s_level()->respawn_ms;
   s_erase(e);
+
+  uint8_t lives = get_lives();
   hurt_player();
+  if (s_is_boss(e) && get_lives() < lives) /* not if a shield blocked it */
+    lose_life();
 }
 
 /* Bring an enemy into the player's room, blinking until it is ready */
@@ -368,6 +379,8 @@ static void s_appear(enemy_t *e, uint8_t x, uint8_t y, uint8_t door) {
   e->on_screen = e->spawning = e->visible = true;
   e->next_ms = nucleo_f031k6_millis + s_level()->wait_ms;
   s_render(e);
+  if (s_is_boss(e))
+    show_message("BOSS!", COLOUR_RED);
 }
 
 void enter_room_enemies(void) {
@@ -384,7 +397,8 @@ void enter_room_enemies(void) {
       continue;
 
     if (e->room == here) {
-      s_appear(e, s_start_pos[START_SPOT(i)][0], s_start_pos[START_SPOT(i)][1], NO_DOOR);
+      s_appear(e, s_start_pos[START_SPOT(i)][0], s_start_pos[START_SPOT(i)][1],
+               NO_DOOR);
     } else if (e->on_screen) {
       /* left behind: it has to walk to the door before it can follow */
       uint8_t side;
@@ -428,7 +442,7 @@ static void s_step_away(enemy_t *e, uint8_t index) {
   uint32_t now = nucleo_f031k6_millis;
   if (index >= s_level()->count || (int32_t)(now - e->next_ms) < 0)
     return;
-  e->next_ms = now + s_level()->hop_ms;
+  e->next_ms = now + (s_level()->hop_ms >> s_is_boss(e)); /* a boss: twice */
 
   if (!e->active) {
     e->active = true;
