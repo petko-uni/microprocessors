@@ -38,6 +38,11 @@ jobs:
       - name: Install PlatformIO Core
         run: pip install --upgrade platformio
 
+      - name: Install Desktop Version Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev libglew-dev
+
       - name: Build all targets
         run: |
           make build
