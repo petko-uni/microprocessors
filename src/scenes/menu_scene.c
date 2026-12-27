@@ -121,6 +121,7 @@ static const uint8_t s_mode_styles[] = {
     TEXT_PLAIN, /* Random's changes while it is selected */
     TEXT_PLAIN};
 static uint8_t s_random_style = TEXT_PLAIN;
+static uint8_t s_mode = 0; /* the one being played */
 
 CONFIG_TABLE cfg_u8 s_mode_values[3][3] = {
     /* coin chance %, time limit s, coin target */
@@ -368,27 +369,21 @@ static void home_menu_on_click() {
   SCENE_F(menu, s_render)();
 }
 
-static void mode_select_on_click() {
-  play_sound_effect(START_SOUND_NOTE, START_SOUND_MS);
-  set_music_theme((music_theme_t)s_selected_option);
+void set_up_mode(uint8_t mode) {
+  s_mode = mode;
+  set_music_theme((music_theme_t)mode);
 
-  switch (s_selected_option) {
+  switch (mode) {
   case MODE_SELECT_OPTION_ENDLESS:
-    DBG_INFO("Starting game in Endless mode");
-    s_state = MENU_STATE_HOME_MENU;
-
+    DBG_INFO("Setting up Endless mode");
     set_coin_generation_chance(ENDLESS_COIN_PERCENT);
     set_infobox_start_time(0);
     set_infobox_coins(0);
     set_enemy_difficulty(ENEMY_ENDLESS);
 
-    change_scene(SCENE(game));
-
     break;
   case MODE_SELECT_OPTION_RANDOM:
-    DBG_INFO("Starting game in Random mode");
-    s_state = MENU_STATE_HOME_MENU;
-
+    DBG_INFO("Setting up Random mode");
     set_coin_generation_chance(
         sys_rand(RANDOM_COIN_PERCENT_MIN, RANDOM_COIN_PERCENT_MAX + 1));
     set_infobox_start_time(
@@ -397,34 +392,50 @@ static void mode_select_on_click() {
         sys_rand(RANDOM_COIN_TARGET_MIN, RANDOM_COIN_TARGET_MAX + 1));
     set_enemy_difficulty((enemy_difficulty_t)sys_rand(0, 3));
 
-    change_scene(SCENE(game));
-
     break;
-  case MODE_SELECT_OPTION_RETURN: // Return
-    DBG_INFO("Returning to home menu");
-    s_state = MENU_STATE_HOME_MENU;
-
-    play_music(get_menu_music());
-
-    s_selected_option = 0;
-    SCENE_F(menu, s_render)();
-
-    break;
-  default:
-    DBG_INFO("Starting game in preset mode %d", s_selected_option);
-    s_state = MENU_STATE_HOME_MENU;
-
-    const cfg_u8 *mode_values = s_mode_values[s_selected_option];
+  default: {
+    DBG_INFO("Setting up preset mode %d", mode);
+    const cfg_u8 *mode_values = s_mode_values[mode];
 
     set_coin_generation_chance(mode_values[0]);
     set_infobox_start_time(mode_values[1]);
     set_infobox_coins(mode_values[2]);
-    set_enemy_difficulty((enemy_difficulty_t)s_selected_option);
-
-    change_scene(SCENE(game));
+    set_enemy_difficulty((enemy_difficulty_t)mode);
 
     break;
   }
+  }
+}
+
+uint8_t get_mode(void) { return s_mode; }
+
+void draw_mode_name(uint8_t mode, uint8_t x, uint8_t y) {
+  set_text_style(s_mode_styles[mode]);
+  print_text(s_mode_select_options[mode], s_mode_select_option_sizes[mode],
+             MODE_SELECT_SCALE, x, y, s_mode_select_option_colours[mode],
+             COLOUR_BLACK);
+  set_text_style(TEXT_PLAIN);
+}
+
+uint8_t mode_name_length(uint8_t mode) {
+  return s_mode_select_option_sizes[mode];
+}
+
+static void mode_select_on_click() {
+  play_sound_effect(START_SOUND_NOTE, START_SOUND_MS);
+  s_state = MENU_STATE_HOME_MENU;
+
+  if (s_selected_option == MODE_SELECT_OPTION_RETURN) {
+    DBG_INFO("Returning to home menu");
+    play_music(get_menu_music());
+
+    s_selected_option = 0;
+    SCENE_F(menu, s_render)();
+    return;
+  }
+
+  set_up_mode(s_selected_option);
+  change_scene(SCENE(game));
 }
 
 static void SCENE_F(menu, step)(const input_status *const input) {

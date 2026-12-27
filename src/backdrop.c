@@ -30,7 +30,7 @@
 #define BRACKET_Y 1 /* below the top of the handle */
 #define BRACKET_H 2
 
-static uint8_t s_torch_x[NUM_TORCHES], s_torch_y;
+static uint8_t s_torch_x[NUM_TORCHES], s_torch_y, s_torch_count;
 
 void draw_bricks(uint8_t x, uint8_t y, uint8_t w, uint8_t h) {
   fill_rect(x, y, w, h, MORTAR_COLOUR);
@@ -81,8 +81,9 @@ void draw_torches(uint8_t left_x, uint8_t right_x, uint8_t y) {
   s_torch_x[0] = left_x;
   s_torch_x[1] = right_x;
   s_torch_y = y;
+  s_torch_count = right_x == NO_TORCH ? 1 : NUM_TORCHES;
 
-  for (uint8_t i = 0; i < NUM_TORCHES; i++) {
+  for (uint8_t i = 0; i < s_torch_count; i++) {
     uint8_t x = s_torch_x[i];
 
     fill_rect(x, y + FLAME_ROWS, FLAME_W, HANDLE_H, COLOUR_BLACK);
@@ -99,6 +100,6 @@ void step_torches(void) {
     return;
   last_ms = nucleo_f031k6_millis;
 
-  for (uint8_t i = 0; i < NUM_TORCHES; i++)
+  for (uint8_t i = 0; i < s_torch_count; i++)
     s_draw_flame(s_torch_x[i], s_torch_y, sys_rand(0, FLAME_FRAMES));
 }

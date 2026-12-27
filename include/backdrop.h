@@ -9,6 +9,8 @@
 
 #include <stdint.h>
 
+#define NO_TORCH 0 /* as right_x: draw only the left torch */
+
 /**
  * Draw a brick pattern at the specified position and size.
  *

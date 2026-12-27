@@ -414,7 +414,6 @@
 /* win and lose screens */
 #define DANCE_MS 220u     /* per pose of the hero */
 #define SPARKLE_MS 900u   /* between sparkles around the coin */
-#define PROMPT_BLINK_MS 500u
 
 /* text. 0 draws everything in capitals and saves flash */
 #define FONT_LOWERCASE 0

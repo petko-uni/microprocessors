@@ -50,6 +50,8 @@
 #define ROOM_TORCH_LEFT_X 17
 #define ROOM_TORCH_RIGHT_X 104
 #define ROOM_TORCH_Y 22 /* below the minimap */
+/* a big minimap reaches down into the right torch, which is then left out */
+#define ROOM_TORCH_HIT (MAP_FITS && MAP_PANEL > ROOM_TORCH_Y)
 
 /* minimap, on the top right wall */
 #define MAP_CELL 2
@@ -59,6 +61,8 @@
 #define MAP_PANEL (MAP_PIXELS + 2 * MAP_PAD)
 #define MAP_X (ROOM_PIXELS - MAP_PANEL - 1 + MAP_PAD)
 #define MAP_Y MAP_PAD
+/* the panel stays within the top right wall, or isn't drawn */
+#define MAP_FITS (MAP_X - MAP_PAD >= ROOM_PIXELS - TILE)
 
 /* full screen map: a square per room, with hallways between them */
 #define VIEW_CELL (SCREEN_W / MAP_SIZE)
@@ -314,6 +318,9 @@ static void s_draw_key_hud(void) {
 }
 
 void redraw_minimap(void) {
+  if (!MAP_FITS)
+    return;
+
   /* a framed black panel, so the cells stand out from the bricks */
   fill_rect(MAP_X - MAP_PAD, MAP_Y - MAP_PAD, MAP_PANEL, MAP_PANEL, MAP_BORDER);
   fill_rect(MAP_X - 1, MAP_Y - 1, MAP_PIXELS + 2, MAP_PIXELS + 2, COLOUR_BLACK);
@@ -428,7 +435,8 @@ void render_current_room(void) {
   draw_lives();
   s_draw_key_hud();
   stop_sparkle();
-  draw_torches(ROOM_TORCH_LEFT_X, ROOM_TORCH_RIGHT_X, ROOM_TORCH_Y);
+  draw_torches(ROOM_TORCH_LEFT_X,
+               ROOM_TORCH_HIT ? NO_TORCH : ROOM_TORCH_RIGHT_X, ROOM_TORCH_Y);
 }
 
 void set_coin_generation_chance(uint8_t percentage) {

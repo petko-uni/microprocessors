@@ -27,10 +27,12 @@
 
 #define MAX_STEP_MS 200u  /* longer gaps (pause) don't count */
 
-/* hearts, on the bottom left wall */
+/* hearts, on the bottom left wall: in rows, if one isn't wide enough */
 #define HEART_X 7
 #define HEART_Y 101
 #define HEART_PITCH 9
+#define HEARTS_PER_ROW 4 /* as many as the wall is wide */
+#define HEART_FULL_X 3   /* where a full row starts, to fit them */
 
 static const uint8_t s_heart[ICON_SIZE] = {0x6c, 0xfe, 0xfe, 0xfe,
                                            0x7c, 0x38, 0x10, 0x00};
@@ -60,18 +62,26 @@ void reset_status(void) {
 uint16_t get_start_best(void) { return s_start_best; }
 
 void draw_lives(void) {
-  fill_rect(HEART_X - 2, HEART_Y - 2, HEARTS_SHOWN * HEART_PITCH + 3,
-            ICON_SIZE + 3, COLOUR_BLACK);
+  bool number = MAX_LIVES > HEARTS_SHOWN; /* one heart and a number */
+  uint8_t slots = number || MAX_LIVES > HEARTS_PER_ROW ? HEARTS_PER_ROW
+                                                       : MAX_LIVES;
+  uint8_t rows = number ? 1 : (MAX_LIVES + HEARTS_PER_ROW - 1) / HEARTS_PER_ROW;
+  uint8_t left = slots < HEARTS_PER_ROW ? HEART_X : HEART_FULL_X;
+  uint8_t top = HEART_Y - rows / 2 * HEART_PITCH; /* extra rows: around it */
 
-  if (MAX_LIVES > HEARTS_SHOWN) { /* one heart and a number */
-    draw_icon(HEART_X, HEART_Y, s_heart, COLOUR_RED, 1);
-    print_number(s_lives, 1, HEART_X + HEART_PITCH + 2, HEART_Y, COLOUR_WHITE,
+  fill_rect(left - 2, top - 2, slots * HEART_PITCH + 3,
+            (rows - 1) * HEART_PITCH + ICON_SIZE + 3, COLOUR_BLACK);
+
+  if (number) {
+    draw_icon(left, top, s_heart, COLOUR_RED, 1);
+    print_number(s_lives, 1, left + HEART_PITCH + 2, top, COLOUR_WHITE,
                  COLOUR_BLACK);
     return;
   }
 
   for (uint8_t i = 0; i < MAX_LIVES; i++)
-    draw_icon(HEART_X + i * HEART_PITCH, HEART_Y, s_heart,
+    draw_icon(left + i % HEARTS_PER_ROW * HEART_PITCH,
+              top + i / HEARTS_PER_ROW * HEART_PITCH, s_heart,
               i < s_lives ? COLOUR_RED : COLOUR_MAROON, 1);
 }
 

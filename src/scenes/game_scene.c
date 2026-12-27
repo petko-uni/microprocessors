@@ -10,6 +10,7 @@
 #include <backdrop.h>
 #include <character.h>
 #include <end_screen.h>
+#include <scenes/menu_scene.h>
 #include <enemy.h>
 #include <infobox.h>
 #include <nucleo_f031k6/clock.h>
@@ -269,11 +270,21 @@ static void SCENE_F(game, step)(const input_status *const input) {
     break;
 
   case GAME_STATE_STATUS_SCREEN:
-    step_end_screen();
-
-    if (input->trigger & BUTTON_ENTER) {
+    switch (step_end_screen(input)) {
+    case END_NEXT:
+      set_up_mode(get_mode() + 1);
+      /* fall through */
+    case END_RESTART:
+      play_sound_effect(START_SOUND_NOTE, START_SOUND_MS);
+      SCENE_F(game, on_change)(); /* already the current scene */
+      break;
+    case END_HOME:
+      play_sound_effect(SELECT_SOUND_NOTE, SELECT_SOUND_MS);
       change_scene(SCENE(menu));
       s_state = GAME_STATE_RUNNING;
+      break;
+    default:
+      break;
     }
 
     break;
