@@ -9,11 +9,11 @@
 #include <backdrop.h>
 #include <character.h>
 #include <end_screen.h>
-#include <scenes/menu_scene.h>
 #include <enemy.h>
 #include <infobox.h>
 #include <nucleo_f031k6/clock.h>
 #include <rooms.h>
+#include <scenes/menu_scene.h>
 #include <status.h>
 #include <strings.h>
 
@@ -21,9 +21,9 @@
 #include <music_tracks.h>
 #include <notes.h>
 
+#include <game_config.h>
 #include <scenes.h>
 #include <scenes/game_scene.h>
-#include <game_config.h>
 
 #define NUM_OPTIONS_PAUSE (sizeof(s_pause_options) / sizeof(char *))
 
@@ -49,21 +49,17 @@
 #define PAUSE_OPTION_MAP 0x1 /* only listed once the map is found */
 #define PAUSE_OPTION_MUTE 0x2
 #define PAUSE_OPTION_RESTART 0x3
-#define PAUSE_OPTION_HOME_MENU 0x4
+#define PAUSE_OPTION_QUIT 0x4
 
-static const char *s_pause_options[] = {STR_PAUSE_OPTION_RESUME,
-                                        STR_PAUSE_OPTION_MAP,
-                                        STR_PAUSE_OPTION_MUTE,
-                                        STR_PAUSE_OPTION_RESTART,
-                                        STR_PAUSE_OPTION_HOME_MENU};
-static const uint8_t s_pause_option_sizes[] = {STR_PAUSE_OPTION_RESUME_LEN,
-                                               STR_PAUSE_OPTION_MAP_LEN,
-                                               STR_PAUSE_OPTION_MUTE_LEN,
-                                               STR_PAUSE_OPTION_RESTART_LEN,
-                                               STR_PAUSE_OPTION_HOME_MENU_LEN};
-static const uint16_t s_pause_option_colours[] = {COLOUR_LIME, COLOUR_CYAN,
-                                                  COLOUR_SILVER,
-                                                  COLOUR_YELLOW, COLOUR_RED};
+static const char *s_pause_options[] = {
+    STR_PAUSE_OPTION_RESUME, STR_PAUSE_OPTION_MAP, STR_PAUSE_OPTION_MUTE,
+    STR_PAUSE_OPTION_RESTART, STR_PAUSE_OPTION_QUIT};
+static const uint8_t s_pause_option_sizes[] = {
+    STR_PAUSE_OPTION_RESUME_LEN, STR_PAUSE_OPTION_MAP_LEN,
+    STR_PAUSE_OPTION_MUTE_LEN, STR_PAUSE_OPTION_RESTART_LEN,
+    STR_PAUSE_OPTION_QUIT_LEN};
+static const uint16_t s_pause_option_colours[] = {
+    COLOUR_LIME, COLOUR_CYAN, COLOUR_SILVER, COLOUR_YELLOW, COLOUR_RED};
 
 SCENE_GET_DEF(game);
 static uint8_t s_state = GAME_STATE_RUNNING;
@@ -119,7 +115,7 @@ static void SCENE_F(game, s_render_pause_menu)(void) {
   draw_torches(PAUSE_TORCH_LEFT_X, PAUSE_TORCH_RIGHT_X, PAUSE_TORCH_Y);
 
   print_title(STRING(PAUSE_TITLE), 2, CENTER_X(STR_PAUSE_TITLE_LEN, 2),
-             PAUSE_TITLE_Y, COLOUR_WHITE, COLOUR_BLACK);
+              PAUSE_TITLE_Y, COLOUR_WHITE, COLOUR_BLACK);
   fill_rect(PAUSE_BAR_X, PAUSE_LINE_Y, PAUSE_BAR_W, 1, COLOUR_WHITE);
 
   const char *goal = has_key() ? "Find the exit" : "Find the key";
@@ -174,6 +170,21 @@ static void SCENE_F(game, on_change)(void) {
   s_render_game_state();
 }
 
+/* shows the status screen, with its tune */
+static void s_end_game(uint8_t status) {
+  s_state = GAME_STATE_STATUS_SCREEN;
+  draw_end_screen(status == RUNNING_STATUS_WIN, status == RUNNING_STATUS_QUIT);
+  submit_endless_score();
+
+  if (status == RUNNING_STATUS_WIN)
+    play_music(get_victory_music());
+  else if (status == RUNNING_STATUS_QUIT &&
+           get_enemy_difficulty() != ENEMY_ENDLESS)
+    play_music(get_quit_music());
+  else
+    play_music(get_defeat_music());
+}
+
 static void SCENE_F(game, s_on_click_pause_menu)() {
   play_sound_effect(SELECT_SOUND_NOTE, SELECT_SOUND_MS);
 
@@ -197,11 +208,8 @@ static void SCENE_F(game, s_on_click_pause_menu)() {
     play_music(get_game_music());
 
     break;
-  case PAUSE_OPTION_HOME_MENU:
-    change_scene(SCENE(menu));
-
-    s_state = GAME_STATE_RUNNING;
-
+  case PAUSE_OPTION_QUIT:
+    s_end_game(RUNNING_STATUS_QUIT);
     break;
   }
 }
@@ -242,15 +250,7 @@ static void SCENE_F(game, step)(const input_status *const input) {
 
       break;
     default:
-      s_state = GAME_STATE_STATUS_SCREEN;
-      draw_end_screen(running_status == RUNNING_STATUS_WIN);
-      submit_endless_score();
-
-      if (running_status == RUNNING_STATUS_WIN)
-        play_music(get_victory_music());
-      else
-        play_music(get_defeat_music());
-
+      s_end_game(running_status);
       break;
     }
 

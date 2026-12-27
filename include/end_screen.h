@@ -12,10 +12,11 @@
 #include <io.h>
 
 /**
- * Draws the end screen based on whether the player won or lost
- * @param won: true if the player won, false if the player lost
+ * Draws the end screen based on whether the player won, lost or gave up
+ * @param won: true if the player won, false otherwise
+ * @param quit: true if the player quit from the pause menu
  */
-void draw_end_screen(bool won);
+void draw_end_screen(bool won, bool quit);
 
 /* what the player picked */
 typedef enum {

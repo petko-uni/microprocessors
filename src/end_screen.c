@@ -74,7 +74,7 @@
 #define SUMMARY_HURT_X 10
 #define SUMMARY_COMBO_X 64
 
-static bool s_won;
+static bool s_won, s_quit;
 static end_choice_t s_options[2];
 static uint8_t s_num_options, s_selected;
 
@@ -121,6 +121,8 @@ static void s_show_options(void) {
     s_options[s_num_options++] = END_RESTART;
   else if (get_mode() == MODE_FX_EASY || get_mode() == MODE_FX_MEDIUM)
     s_options[s_num_options++] = END_NEXT;
+  if (s_quit)
+    s_selected = s_num_options; /* they were on their way there */
   s_options[s_num_options++] = END_HOME;
 
   for (uint8_t i = 0; i < s_num_options; i++)
@@ -171,8 +173,9 @@ static void s_draw_hero(uint8_t frame) {
             (frame & 2) ? ORIENTATION_HORIZONTAL : 0);
 }
 
-void draw_end_screen(bool won) {
+void draw_end_screen(bool won, bool quit) {
   s_won = won;
+  s_quit = quit;
   clear_message(); /* or the final score would be hidden */
   stop_sparkle();
 
@@ -194,17 +197,31 @@ void draw_end_screen(bool won) {
                 COLOUR_GOLD);
     s_draw_stat("Floor", get_floor(), WIN_FLOOR_X, WIN_STAT_Y, COLOUR_WHITE);
   } else {
-    print_title(STRING(END_LOSE), TITLE_SCALE,
-               CENTER_X(STR_END_LOSE_LEN, TITLE_SCALE), TITLE_Y, COLOUR_RED,
-               COLOUR_BLACK);
-    if (get_lives() == 0)
-      print_text(STRING(END_DEAD_SUB), TEXT_SCALE,
-                 CENTER_X(STR_END_DEAD_SUB_LEN, TEXT_SCALE), SUBTITLE_Y,
+    /* giving up has its own screen, but in Endless it just ends the run */
+    if (quit && get_enemy_difficulty() != ENEMY_ENDLESS) {
+      print_title(STRING(END_QUIT), TITLE_SCALE,
+                  CENTER_X(STR_END_QUIT_LEN, TITLE_SCALE), TITLE_Y,
+                  COLOUR_SILVER, COLOUR_BLACK);
+      print_text(STRING(END_QUIT_SUB), TEXT_SCALE,
+                 CENTER_X(STR_END_QUIT_SUB_LEN, TEXT_SCALE), SUBTITLE_Y,
                  COLOUR_WHITE, COLOUR_BLACK);
-    else
-      print_text(STRING(END_LOSE_SUB), TEXT_SCALE,
-                 CENTER_X(STR_END_LOSE_SUB_LEN, TEXT_SCALE), SUBTITLE_Y,
-                 COLOUR_WHITE, COLOUR_BLACK);
+    } else {
+      print_title(STRING(END_LOSE), TITLE_SCALE,
+                  CENTER_X(STR_END_LOSE_LEN, TITLE_SCALE), TITLE_Y, COLOUR_RED,
+                  COLOUR_BLACK);
+      if (get_lives() == 0)
+        print_text(STRING(END_DEAD_SUB), TEXT_SCALE,
+                   CENTER_X(STR_END_DEAD_SUB_LEN, TEXT_SCALE), SUBTITLE_Y,
+                   COLOUR_WHITE, COLOUR_BLACK);
+      else if (quit)
+        print_text(STRING(END_ENDED_SUB), TEXT_SCALE,
+                   CENTER_X(STR_END_ENDED_SUB_LEN, TEXT_SCALE), SUBTITLE_Y,
+                   COLOUR_WHITE, COLOUR_BLACK);
+      else
+        print_text(STRING(END_LOSE_SUB), TEXT_SCALE,
+                   CENTER_X(STR_END_LOSE_SUB_LEN, TEXT_SCALE), SUBTITLE_Y,
+                   COLOUR_WHITE, COLOUR_BLACK);
+    }
     s_draw_loss_stats();
   }
 

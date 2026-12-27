@@ -147,6 +147,11 @@ PHRASE(defeat_a, {C5, Q}, {B4, Q}, {AS4_Bb4, Q}, {A4, Q}, {GS4_Ab4, Q}, {G4, Q},
 PHRASE(defeat_b, {F4, E}, {E4, E}, {DS4_Eb4, 600}, {D4, 1200});
 TRACK(defeat_track, MUSIC_ONCE, 0, 0, &defeat_a, &defeat_b);
 
+/* quitting: a shrug, not a funeral */
+PHRASE(quit_a, {G5, E}, {E5, E}, {C5, Q}, {R, E}, {D5, S}, {CS5_Db5, S},
+       {C5, H});
+TRACK(quit_track, MUSIC_ONCE, 0, 0, &quit_a);
+
 const music_track *get_menu_music(void) { return &menu_track; }
 
 const music_track *get_mode_select_music(void) { return &select_track; }
@@ -184,6 +189,8 @@ const music_track *get_game_music(void) {
 const music_track *get_victory_music(void) { return &victory_track; }
 
 const music_track *get_defeat_music(void) { return &defeat_track; }
+
+const music_track *get_quit_music(void) { return &quit_track; }
 /* ---- the secret tune: Left, Right, Left, Right on the pause screen ---- */
 PHRASE(secret_a, {G5, S}, {E5, S}, {C5, S}, {E5, S}, {G5, S}, {C6, E}, {R, S},
        {A5, S}, {B5, S}, {C6, S}, {D6, E}, {B5, S}, {C6, H});

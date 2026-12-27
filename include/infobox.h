@@ -14,6 +14,7 @@
 #define RUNNING_STATUS_RUN  (0x0) /* The game is running. */
 #define RUNNING_STATUS_WIN  (0x1) /* The game has been won. */
 #define RUNNING_STATUS_LOSS (0x2) /* The game has been lost. */
+#define RUNNING_STATUS_QUIT (0x3) /* The player gave up. */
 
 /**
  * Initialize the information box (HUD) display

@@ -76,7 +76,7 @@ Three per floor (two at Hard level), placed in dead ends where possible. Walking
 ### Scenes (`scenes.c`, `scenes/`)
 
 - **Menu** (`menu_scene.c`): animated home menu, mode selection and help screen.
-- **Game** (`game_scene.c`): main loop, pause menu (Resume, Restart, Home Menu) with a reminder of the current objective, and the end screen.
+- **Game** (`game_scene.c`): main loop, pause menu (Resume, View map, Mute, Restart, Quit) with a reminder of the current objective, and the end screen.
 
 ### Floors and rooms (`rooms.c`)
 

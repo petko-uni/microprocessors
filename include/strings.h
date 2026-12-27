@@ -164,4 +164,16 @@
 #define STR_END_COMBO     "Combo" // Longest coin streak
 #define STR_END_COMBO_LEN LEN(STR_END_COMBO)
 
+// ===== Quitting early =====
+
+#define STR_PAUSE_OPTION_QUIT     "Quit" // Pause menu option: give up the run
+#define STR_PAUSE_OPTION_QUIT_LEN LEN(STR_PAUSE_OPTION_QUIT)
+
+#define STR_END_QUIT          "You Quit"
+#define STR_END_QUIT_LEN      LEN(STR_END_QUIT)
+#define STR_END_QUIT_SUB      "Maybe next time!"
+#define STR_END_QUIT_SUB_LEN  LEN(STR_END_QUIT_SUB)
+#define STR_END_ENDED_SUB     "Run ended!" // Endless, stopped by the player
+#define STR_END_ENDED_SUB_LEN LEN(STR_END_ENDED_SUB)
+
 #endif // !STRINGS_H_
