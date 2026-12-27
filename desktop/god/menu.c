@@ -7,6 +7,8 @@
  * changed through the functions the wrappers next to this file add.
  */
 
+#include <ctype.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -198,6 +200,8 @@ static void s_set(int id, int value) {
     god_new_floor();
 }
 
+#include "overrides.inc"
+
 /* ------------------------------------------------------------------- rows */
 
 typedef struct row {
@@ -273,7 +277,7 @@ static void s_change_setting(int id, int by) {
     s_set(id, god_value[id] + by);
 }
 
-static void s_reset_setting(int id) { s_set(id, s_settings[id].fallback); }
+static void s_reset_setting(int id) { s_set(id, s_start[id]); }
 
 static void s_setting_row(const char *label, int id) {
   row_t *row = s_add(label, s_change_setting, s_reset_setting, id);
@@ -298,7 +302,10 @@ static void s_open_section(int section) {
 static void s_reset_all(int unused) {
   (void)unused;
   for (int i = 0; i < GOD_COUNT; i++)
-    god_value[i] = s_settings[i].fallback;
+    god_value[i] = s_start[i];
+  for (int table = 0; table < 4; table++)
+    for (int slot = 0; slot < ITEM_TABLE_SIZE; slot++)
+      god_table_set(table, slot, s_start_tables[table][slot]);
   god_invincible = god_freeze_enemies = god_freeze_time = false;
   s_set(GOD_MAP_SIZE, god_value[GOD_MAP_SIZE]);
   god_new_floor();

@@ -6,6 +6,11 @@ BEGIN {
   skip["CHEST_SLOW"] = skip["CHEST_PENALTY"] = 1
   n = 0; sections = 0
 }
+# notes.h and colours.h: names that overrides.cfg may use as values
+FILENAME !~ /game_config\.h$/ {
+  if (/^#define [A-Za-z0-9_]+[ \t]/ && $2 !~ /_H_$/) constants[c++] = $2
+  next
+}
 # section headings look like " * 2. Enemies"
 /^ \* [0-9]+\. / { line = $0; sub(/^ \* [0-9]+\. /, "", line); title[sections++] = line }
 /Room to grow/ { done = 1 }
@@ -39,6 +44,8 @@ END {
   print "};\nstatic const struct { const char *name; int section, fallback; } s_settings[] = {" > l
   for (i = 0; i < n; i++)
     printf "  {\"%s\", %d, GODDEF_%s},\n", names[i], section[i], names[i] > l
+  print "};\nstatic const struct { const char *name; int value; } s_constants[] = {" > l
+  for (i = 0; i < c; i++) printf "  {\"%s\", (%s)},\n", constants[i], constants[i] > l
   print "};\nint god_value[GOD_COUNT] = {" > l
   for (i = 0; i < n; i++) printf "  GODDEF_%s,\n", names[i] > l
   print "};" > l

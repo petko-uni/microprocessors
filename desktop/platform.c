@@ -258,6 +258,8 @@ void init_nucleo_f031k6_systick(void) {
   SDL_SetMainReady();
   if (SDL_Init(SDL_INIT_TIMER) != 0)
     s_fail("Could not start SDL");
+
+  god_load_overrides();
 }
 
 /* the game calls this every loop, so it also updates the window and sound */

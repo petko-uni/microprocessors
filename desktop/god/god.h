@@ -17,6 +17,7 @@ void god_menu(SDL_Window *window, SDL_Renderer *renderer); /* until closed */
 bool god_used(void);  /* opened during this run */
 void god_new_run(void);
 void god_apply(void); /* copy changed settings into the game's tables */
+void god_load_overrides(void); /* read overrides.cfg, once, at startup */
 const char *god_text(const char *text); /* fills in "{SETTING}" */
 size_t god_strlen(const char *text);
 void god_print_text(const char *text, size_t len, uint8_t scale, uint8_t x,

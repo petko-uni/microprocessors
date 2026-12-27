@@ -11,7 +11,7 @@ WRAPPED := $(addprefix ../src/,enemy.c items.c rooms.c room_types.c infobox.c \
 	status.c help_screen.c scenes.c scenes/game_scene.c scenes/menu_scene.c)
 SOURCES := platform.c $(wildcard god/*.c) \
 	$(filter-out $(HARDWARE) $(WRAPPED),$(wildcard ../src/*.c ../src/scenes/*.c))
-HEADERS := $(wildcard include/*.h god/*.h ../include/*.h ../include/*/*.h)
+HEADERS := $(wildcard include/*.h god/*.h god/*.inc ../include/*.h ../include/*/*.h)
 # every number in game_config.h, turned into a variable
 GENERATED := $(BUILD)/god_config.h
 
@@ -32,9 +32,9 @@ endif
 
 all: $(GAME)
 
-$(GENERATED): ../include/game_config.h god/gen.awk
+$(GENERATED): ../include/game_config.h ../include/notes.h ../include/colours.h god/gen.awk
 	@mkdir -p $(BUILD)
-	awk -v out=$(BUILD) -f god/gen.awk $<
+	awk -v out=$(BUILD) -f god/gen.awk $(filter %.h,$^)
 
 $(GAME): $(SOURCES) $(WRAPPED) $(HEADERS) $(GENERATED) Makefile
 	$(CC) $(CFLAGS) $(SOURCES) -o $@ $(LDFLAGS) $(LDLIBS)

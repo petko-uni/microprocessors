@@ -73,6 +73,19 @@ Run `make init` to generate what clangd needs, and again after adding or removin
 
 clangd uses the one nearest to each file, so don't set `--compile-commands-dir`. Do pass `--query-driver=**/arm-none-eabi-gcc*,**/gcc*` so it can find the ARM headers.
 
+### Your own settings (computer only)
+
+To change settings without editing `include/game_config.h`, copy `desktop/overrides.example.cfg` to `desktop/overrides.cfg`, put your changes in it and start the game. No rebuild is needed.
+
+```
+PLAYER_MOVE_MS = 15
+MAP_SIZE       = 8
+SHADOW_COLOUR  = COLOUR_PURPLE
+EASY_ITEM_TABLE = SHIELD, SHIELD, MAP, MAP, MAP, MAP, BOOTS, FREEZE
+```
+
+Any name from `game_config.h` works, and lines can be pasted straight from it. Values are numbers, `RGB(r, g, b)`, colour or note names, or another setting's name, but not sums. Mistakes and out of range values are reported in the terminal. To use a different file, run `DUNGEON_CONFIG=path make play` with a full path.
+
 ### God mode (computer only)
 
 Press **Shift** while playing to open a menu. The game waits while it is open.
