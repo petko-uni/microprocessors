@@ -54,7 +54,8 @@ void render_character(void) {
 }
 
 void init_character(void) {
-  DBG_INFO("Initializing character at position (" CONFIG_TEXT(PLAYER_START_X) ", " CONFIG_TEXT(PLAYER_START_Y) ")");
+  DBG_INFO("Initializing character at position (" CONFIG_TEXT(
+      PLAYER_START_X) ", " CONFIG_TEXT(PLAYER_START_Y) ")");
   SET_CHAR_IMG(char_front);
 
   s_char.orientation = 0;
@@ -64,15 +65,56 @@ void init_character(void) {
   s_char.oldy = s_char.y;
 }
 
+#define HORIZONTAL (BUTTON_LEFT | BUTTON_RIGHT)
+#define VERTICAL (BUTTON_UP | BUTTON_DOWN)
+
+/* -1, 0 or 1. With both held, the one pressed last wins */
+static int8_t s_axis(uint8_t held, uint8_t latest, uint8_t pair,
+                     uint8_t negative, uint8_t positive) {
+  held &= pair;
+  if (held == pair)
+    held = latest;
+
+  return (held == positive) - (held == negative);
+}
+
+/* one pixel along one axis, if nothing is in the way */
+static bool s_try_move(int8_t dx, int8_t dy) {
+  int x = s_char.x + dx, y = s_char.y + dy;
+
+  if ((!dx && !dy) || x < 0 || x > SCREEN_W - s_char.width || y < 0 ||
+      y > SCREEN_H - s_char.height)
+    return false;
+
+  uint8_t oldx = s_char.x, oldy = s_char.y;
+  s_char.x = x, s_char.y = y;
+
+  if (colliding_with_walls(&s_char)) {
+    s_char.x = oldx, s_char.y = oldy;
+    return false;
+  }
+
+  return true;
+}
+
 void step_character(const input_status *const input) {
   static uint8_t anim_frm = 0, step_count = 0;
-  static bool moving = false;
-  static uint8_t hdirection = 0, vdirection = 0, zdirection = 0;
+  static uint8_t latest_h = 0, latest_v = 0; /* newest press on each axis */
+  static bool moving = false, side_on = false, down = true, diagonal = false;
   static uint32_t last_move_ms = 0;
 
-  uint32_t now = nucleo_f031k6_millis;
+  /* remember presses now, as most loops return before moving */
+  if (input->trigger & HORIZONTAL)
+    latest_h = input->trigger & HORIZONTAL;
+  if (input->trigger & VERTICAL)
+    latest_v = input->trigger & VERTICAL;
 
-  if (now - last_move_ms < room_move_interval(item_move_interval(PLAYER_MOVE_MS)))
+  uint32_t now = nucleo_f031k6_millis;
+  uint16_t interval = room_move_interval(item_move_interval(PLAYER_MOVE_MS));
+  if (diagonal) /* about 1.4 times as far, so take about as much longer */
+    interval += (interval * 3) >> 3;
+
+  if (now - last_move_ms < interval)
     return;
 
   last_move_ms = now; /* no burst of catch-up steps after a pause */
@@ -84,120 +126,53 @@ void step_character(const input_status *const input) {
 
   s_char.oldx = s_char.x, s_char.oldy = s_char.y;
 
-  bool hmoved = false, vmoved = false;
+  int8_t dx =
+      s_axis(input->held, latest_h, HORIZONTAL, BUTTON_LEFT, BUTTON_RIGHT);
+  int8_t dy = s_axis(input->held, latest_v, VERTICAL, BUTTON_UP, BUTTON_DOWN);
 
-  if (input->held & BUTTON_RIGHT) {
-    if (s_char.x < SCREEN_W - s_char.width) {
-      zdirection = 0;
-      hdirection = 1;
+  /* each axis on its own, so you slide along a wall */
+  bool hmoved = s_try_move(dx, 0);
+  bool vmoved = s_try_move(0, dy);
+  diagonal = hmoved && vmoved;
 
-      s_char.x++;
-      hmoved = true;
-      s_char.orientation &= ~ORIENTATION_VERTICAL; // VERTICAL_ORIENTATION_DOWN
-      s_char.orientation &=
-          ~ORIENTATION_HORIZONTAL; // HORIZONAL_ORIENTATION_LEFT
+  if (dx || dy) {
+    bool stepping = (hmoved || vmoved) && (anim_frm & 1);
 
-      moving = true;
-    }
-  } else if (input->held & BUTTON_LEFT) {
-    if (s_char.x > 0) {
-      zdirection = 0;
-      hdirection = 0;
+    /* side on if going sideways, or only pushing that way into a wall */
+    side_on = hmoved || (!vmoved && dx);
+    down = dy > 0;
+    moving = true;
 
-      s_char.x--;
-      hmoved = true;
-      s_char.orientation &= ~ORIENTATION_VERTICAL; // VERTICAL_ORIENTATION_DOWN
-      s_char.orientation |=
-          ORIENTATION_HORIZONTAL; // HORIZONAL_ORIENTATION_RIGHT
-
-      moving = true;
-    }
-  } else if (input->held & BUTTON_DOWN) {
-    if (s_char.y < SCREEN_H - s_char.height) {
-      vdirection = 1;
-      zdirection = 1;
-
-      s_char.y++;
-      vmoved = true;
-      if (anim_frm & 2) /* mirror for the other foot */
-        s_char.orientation |= ORIENTATION_HORIZONTAL;
-      else
-        s_char.orientation &= ~ORIENTATION_HORIZONTAL;
-      s_char.orientation &= ~ORIENTATION_VERTICAL; // VERTICAL_ORIENTATION_DOWN
-
-      moving = true;
-    }
-  } else if (input->held & BUTTON_UP) {
-    if (s_char.y > 0) {
-      vdirection = 0;
-      zdirection = 1;
-
-      s_char.y--;
-      vmoved = true;
-      if (anim_frm & 2) /* mirror for the other foot */
-        s_char.orientation |= ORIENTATION_HORIZONTAL;
-      else
-        s_char.orientation &= ~ORIENTATION_HORIZONTAL;
-      s_char.orientation &= ~ORIENTATION_VERTICAL; // VERTICAL_ORIENTATION_DOWN
-
-      moving = true;
-    }
-  }
-
-  if (!any_movement_input(input) && moving) {
-    if (zdirection) {
-      if (vdirection)
-        SET_CHAR_IMG(char_front);
-      else
-        SET_CHAR_IMG(char_back);
-    } else {
-      SET_CHAR_IMG(char_right);
-    }
-
-    moving = false;
-  }
-
-  if (colliding_with_walls(&s_char)) {
-    DBG_DEBUG("Character collision detected, reverting position");
-    if (vmoved) {
-      if (vdirection)
-        s_char.y--;
-      else
-        s_char.y++;
-
-      vmoved = false;
-    }
-
-    if (hmoved) {
-      if (hdirection)
-        s_char.x--;
-      else
-        s_char.x++;
-
-      hmoved = false;
-    }
-  }
-
-  if (vmoved || hmoved) // moved at all.
-  {
-    bool stepping = anim_frm & 1;
-
-    if (hmoved) {
+    if (side_on) {
+      s_char.orientation = dx < 0 ? ORIENTATION_HORIZONTAL : 0;
       if (stepping)
         SET_CHAR_IMG(char_right_mov);
       else
         SET_CHAR_IMG(char_right);
-    } else if (vdirection) {
-      if (stepping)
-        SET_CHAR_IMG(char_front_mov);
-      else
-        SET_CHAR_IMG(char_front);
     } else {
-      if (stepping)
-        SET_CHAR_IMG(char_back_mov);
-      else
-        SET_CHAR_IMG(char_back);
+      /* mirror for the other foot */
+      s_char.orientation = anim_frm & 2 ? ORIENTATION_HORIZONTAL : 0;
+      if (down) {
+        if (stepping)
+          SET_CHAR_IMG(char_front_mov);
+        else
+          SET_CHAR_IMG(char_front);
+      } else {
+        if (stepping)
+          SET_CHAR_IMG(char_back_mov);
+        else
+          SET_CHAR_IMG(char_back);
+      }
     }
+  } else if (moving) { /* let go: stand still, facing the same way */
+    if (side_on)
+      SET_CHAR_IMG(char_right);
+    else if (down)
+      SET_CHAR_IMG(char_front);
+    else
+      SET_CHAR_IMG(char_back);
+
+    moving = false;
   }
 
   render_character();
