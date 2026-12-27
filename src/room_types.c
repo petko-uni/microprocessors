@@ -183,9 +183,9 @@ void draw_room_feature(void) {
   room_type_t type = get_room_type(get_player_room());
 
   if (type == ROOM_TREASURE)
-    draw_icon(CENTRE_X, CENTRE_Y, s_treasure_icon, COLOUR_GOLD, CENTRE_SCALE);
+    draw_centre_icon(s_treasure_icon, COLOUR_GOLD);
   else if (type == ROOM_SHRINE)
-    draw_icon(CENTRE_X, CENTRE_Y, s_shrine_icon, SHRINE_COLOUR, CENTRE_SCALE);
+    draw_centre_icon(s_shrine_icon, SHRINE_COLOUR);
 }
 
 void enter_room_type(void) {

@@ -59,6 +59,7 @@ bool colliding_with_walls(const character *const player);
 
 void set_coin_generation_chance(uint8_t percentage);
 void redraw_coin(void);
+void draw_centre_icon(const uint8_t *rows, uint16_t colour); /* 8x8, doubled */
 void remove_coin(void);
 
 #endif // !ROOMS_H_

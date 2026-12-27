@@ -39,6 +39,7 @@ static const uint8_t s_heart[ICON_SIZE] = {0x6c, 0xfe, 0xfe, 0xfe,
 
 static cfg_u8 s_lives = LIVES_AT_START;
 static uint8_t s_streak = 0;
+static uint8_t s_hurt = 0, s_best_streak = 0; /* for the end screen */
 static uint16_t s_message_ms = 0, s_streak_ms = 0;
 static uint32_t s_last_ms = 0;
 static uint16_t s_start_best = 0;
@@ -55,6 +56,7 @@ void reset_status(void) {
   s_lives = MAX_LIVES;
   s_start_best = highscore_get();
   s_streak = 0;
+  s_hurt = s_best_streak = 0;
   s_streak_ms = s_message_ms = 0;
   s_last_ms = nucleo_f031k6_millis;
 }
@@ -87,9 +89,15 @@ void draw_lives(void) {
 
 cfg_u8 get_lives(void) { return s_lives; }
 
+uint8_t get_lives_lost(void) { return s_hurt; }
+
+uint8_t get_best_streak(void) { return s_best_streak; }
+
 void lose_life(void) {
-  if (s_lives)
+  if (s_lives) {
     s_lives--;
+    s_hurt++;
+  }
   s_streak = 0;
   s_streak_ms = 0;
   draw_lives();
@@ -126,6 +134,8 @@ bool message_showing(void) { return s_message_ms != 0; }
 void streak_coin(void) {
   s_streak = s_streak_ms ? s_streak + 1 : 1;
   s_streak_ms = STREAK_WINDOW_MS;
+  if (s_streak > s_best_streak)
+    s_best_streak = s_streak;
 
   if (get_enemy_difficulty() == ENEMY_ENDLESS) {
     /* no timer to add to, so a long streak restores a life */

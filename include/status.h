@@ -11,6 +11,8 @@ void reset_status(void); /* new game */
 void step_status(void);  /* message and streak timers */
 
 cfg_u8 get_lives(void);
+uint8_t get_lives_lost(void);  /* this game */
+uint8_t get_best_streak(void); /* most coins chained this game */
 uint16_t get_start_best(void); /* Endless high score when this game began */
 void lose_life(void);
 bool gain_life(void); /* false if already full */

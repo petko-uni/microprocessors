@@ -29,10 +29,10 @@
 
 #define PAUSE_TITLE_Y 14
 #define PAUSE_LINE_Y 34
-#define PAUSE_OPTION_Y(i) (52 + (i) * 19)
+#define PAUSE_OPTION_Y(i) (50 + (i) * 15) /* five have to fit */
 #define PAUSE_BAR_X 8
 #define PAUSE_BAR_W 112
-#define PAUSE_BAR_H 16
+#define PAUSE_BAR_H 15
 
 #define PAUSE_PILLAR_W 6
 #define PAUSE_PILLAR_H 126
@@ -47,18 +47,22 @@
 
 #define PAUSE_OPTION_RESUME 0x0
 #define PAUSE_OPTION_MAP 0x1 /* only listed once the map is found */
-#define PAUSE_OPTION_RESTART 0x2
-#define PAUSE_OPTION_HOME_MENU 0x3
+#define PAUSE_OPTION_MUTE 0x2
+#define PAUSE_OPTION_RESTART 0x3
+#define PAUSE_OPTION_HOME_MENU 0x4
 
 static const char *s_pause_options[] = {STR_PAUSE_OPTION_RESUME,
                                         STR_PAUSE_OPTION_MAP,
+                                        STR_PAUSE_OPTION_MUTE,
                                         STR_PAUSE_OPTION_RESTART,
                                         STR_PAUSE_OPTION_HOME_MENU};
 static const uint8_t s_pause_option_sizes[] = {STR_PAUSE_OPTION_RESUME_LEN,
                                                STR_PAUSE_OPTION_MAP_LEN,
+                                               STR_PAUSE_OPTION_MUTE_LEN,
                                                STR_PAUSE_OPTION_RESTART_LEN,
                                                STR_PAUSE_OPTION_HOME_MENU_LEN};
 static const uint16_t s_pause_option_colours[] = {COLOUR_LIME, COLOUR_CYAN,
+                                                  COLOUR_SILVER,
                                                   COLOUR_YELLOW, COLOUR_RED};
 
 SCENE_GET_DEF(game);
@@ -96,9 +100,14 @@ static void s_draw_pause_option(uint8_t i) {
   uint16_t colour = s_pause_option_colours[option];
   uint16_t bg = selected ? colour : COLOUR_BLACK;
   uint8_t len = s_pause_option_sizes[option];
+  const char *text = s_pause_options[option];
+  if (option == PAUSE_OPTION_MUTE && music_muted()) {
+    text = STR_PAUSE_OPTION_UNMUTE;
+    len = STR_PAUSE_OPTION_UNMUTE_LEN;
+  }
 
   fill_rect(PAUSE_BAR_X, PAUSE_OPTION_Y(i) - 1, PAUSE_BAR_W, PAUSE_BAR_H, bg);
-  print_text(s_pause_options[option], len, 2, CENTER_X(len, 2), PAUSE_OPTION_Y(i),
+  print_text(text, len, 2, CENTER_X(len, 2), PAUSE_OPTION_Y(i),
              selected ? COLOUR_BLACK : colour, bg);
 }
 
@@ -175,6 +184,10 @@ static void SCENE_F(game, s_on_click_pause_menu)() {
     break;
   case PAUSE_OPTION_MAP:
     s_open_map(true);
+    break;
+  case PAUSE_OPTION_MUTE:
+    toggle_mute();
+    s_draw_pause_option(s_selected_option);
     break;
   case PAUSE_OPTION_RESTART:
     s_reset_all_states();

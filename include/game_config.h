@@ -228,6 +228,11 @@
 /* Eighths added to your time per pixel on a web: 8 is half speed */
 #define WEB_SLOW_EIGHTHS 8
 
+/* the last seconds: the timer flashes and ticks */
+#define LOW_TIME_S 10
+#define LOW_TIME_NOTE A5
+#define LOW_TIME_BEEP_MS 60
+
 /* Easter eggs */
 #define FRIEND_STILL_MS 10000u /* stand still this long: a shadow is friendly */
 #define LUCKY_COINS 13         /* Endless: shadows turn pink on this many */

@@ -7,6 +7,7 @@
 #ifndef MUSIC_H_
 #define MUSIC_H_
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /**
@@ -58,6 +59,10 @@ void play_music(const music_track *track);
  * Stop the currently playing music
  */
 void stop_music(void);
+
+/* silences everything, music and effects, until toggled back */
+void toggle_mute(void);
+bool music_muted(void);
 
 /**
  * Update the music system (should be called regularly)

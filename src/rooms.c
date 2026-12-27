@@ -555,6 +555,27 @@ static void s_take_exit(uint8_t side) {
   enter_room_enemies();
 }
 
+/*
+ * A big icon in the middle of the room. Pixels with someone standing on them
+ * are left out, so it can be repainted at any time without flicker.
+ */
+void draw_centre_icon(const uint8_t *rows, uint16_t colour) {
+  const character *p = get_character();
+
+  for (uint8_t row = 0; row < ICON_PIXELS; row++) {
+    for (uint8_t col = 0; col < ICON_PIXELS; col++) {
+      uint8_t x = CENTRE_X + col * CENTRE_SCALE;
+      uint8_t y = CENTRE_Y + row * CENTRE_SCALE;
+
+      if ((rows[row] & (0x80 >> col)) &&
+          !rect_intersects_rect(p->x, p->y, p->width, p->height, x, y,
+                                CENTRE_SCALE, CENTRE_SCALE) &&
+          !enemy_covers(x, y, CENTRE_SCALE, CENTRE_SCALE))
+        fill_rect(x, y, CENTRE_SCALE, CENTRE_SCALE, colour);
+    }
+  }
+}
+
 /* puts back whatever is in the middle of the room */
 void redraw_coin(void) {
   if (s_has_coin())
@@ -564,10 +585,10 @@ void redraw_coin(void) {
 
   room_t here = get_player_room();
   if (here == s_key_room && !s_has_key)
-    draw_icon(CENTRE_X, CENTRE_Y, s_key_icon, COLOUR_GOLD, CENTRE_SCALE);
+    draw_centre_icon(s_key_icon, COLOUR_GOLD);
   else if (here == s_exit_room)
-    draw_icon(CENTRE_X, CENTRE_Y, s_has_key ? s_stairs_icon : s_locked_icon,
-              s_has_key ? COLOUR_LIME : LOCKED_COLOUR, CENTRE_SCALE);
+    draw_centre_icon(s_has_key ? s_stairs_icon : s_locked_icon,
+                     s_has_key ? COLOUR_LIME : LOCKED_COLOUR);
 }
 
 /* up the stairs: a new floor, starting in the middle of this room */
@@ -684,12 +705,18 @@ void step_rooms(void) {
     return;
   }
 
+  /* your trail wipes a locked door or unused shrine: put it straight back */
+  static uint8_t last_x, last_y;
+  if ((player->x != last_x || player->y != last_y) && !s_has_coin() &&
+      item_in_room(get_player_room()) == ITEM_NONE) {
+    last_x = player->x, last_y = player->y;
+    redraw_coin();
+  }
+
   static bool was_on_centre = false;
   static const area_t centre = {CENTRE_X, CENTRE_Y, CENTRE_SIZE, CENTRE_SIZE};
   bool on_centre = s_overlaps(player, &centre);
   bool arrived = on_centre && !was_on_centre;
-  if (was_on_centre && !on_centre)
-    redraw_coin(); /* your trail wiped a locked door or unused shrine */
   was_on_centre = on_centre;
 
   if (on_centre && get_player_room() == s_key_room && !s_has_key) {

@@ -162,13 +162,33 @@ static void s_render_best(void) {
 
   /* label + one space + digits */
   uint8_t len = STR_MENU_BEST_LEN + 1 + digit_count(best);
+  uint16_t floor = highscore_floor();
+  if (floor) { /* then a space, "Floor", a space and the number */
+    uint8_t wider = len + STR_MENU_FLOOR_LEN + 2 + digit_count(floor);
+    if (TEXT_WIDTH(wider, BEST_SCALE) <= SCREEN_W)
+      len = wider;
+    else
+      floor = 0; /* no room for it beside a very big score */
+  }
+  /* with the floor as well it is too wide to sit under Play */
   uint8_t x = PLAY_CENTER_X - TEXT_WIDTH(len, BEST_SCALE) / 2;
+  if (floor)
+    x = CENTER_X(len, BEST_SCALE);
   uint8_t value_x = x + (STR_MENU_BEST_LEN + 1) * (FONT_WIDTH * BEST_SCALE + 2);
 
   print_text(STRING(MENU_BEST), BEST_SCALE, x, BEST_OFFSET_Y, COLOUR_GOLD,
              COLOUR_BLACK);
   print_number(best, BEST_SCALE, value_x, BEST_OFFSET_Y, COLOUR_GOLD,
                COLOUR_BLACK);
+
+  if (floor) {
+    uint8_t pitch = FONT_WIDTH * BEST_SCALE + 2;
+    uint8_t floor_x = value_x + (digit_count(best) + 1) * pitch;
+    print_text(STRING(MENU_FLOOR), BEST_SCALE, floor_x, BEST_OFFSET_Y,
+               COLOUR_SILVER, COLOUR_BLACK);
+    print_number(floor, BEST_SCALE, floor_x + (STR_MENU_FLOOR_LEN + 1) * pitch,
+                 BEST_OFFSET_Y, COLOUR_SILVER, COLOUR_BLACK);
+  }
 }
 
 static void s_draw_mode_option(uint8_t i) {

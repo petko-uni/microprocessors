@@ -149,4 +149,19 @@
 #define STR_END_PROMPT     "Press enter"       // End screen prompt
 #define STR_END_PROMPT_LEN LEN(STR_END_PROMPT) // Length of the end screen prompt
 
+// ===== Mute, best floor and run summary =====
+
+#define STR_PAUSE_OPTION_MUTE       "Mute"
+#define STR_PAUSE_OPTION_MUTE_LEN   LEN(STR_PAUSE_OPTION_MUTE)
+#define STR_PAUSE_OPTION_UNMUTE     "Unmute"
+#define STR_PAUSE_OPTION_UNMUTE_LEN LEN(STR_PAUSE_OPTION_UNMUTE)
+
+#define STR_MENU_FLOOR     "Floor" // Deepest Endless floor, beside the best score
+#define STR_MENU_FLOOR_LEN LEN(STR_MENU_FLOOR)
+
+#define STR_END_HURT      "Hurt" // Lives lost
+#define STR_END_HURT_LEN  LEN(STR_END_HURT)
+#define STR_END_COMBO     "Combo" // Longest coin streak
+#define STR_END_COMBO_LEN LEN(STR_END_COMBO)
+
 #endif // !STRINGS_H_

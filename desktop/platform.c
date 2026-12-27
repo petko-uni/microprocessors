@@ -374,30 +374,36 @@ bool any_movement_input(const input_status *const status) {
 /* ------------------------------------------------------------- high score */
 
 #ifdef __EMSCRIPTEN__
-EM_JS(int, s_load_score, (void), {
+EM_JS(int, s_load, (int floor), {
   try {
-    const score = parseInt(localStorage.getItem('dungeonCrawler.highscore'), 10);
-    return score > 0 && score <= 0xffff ? score : 0;
+    const key = floor ? 'dungeonCrawler.bestFloor' : 'dungeonCrawler.highscore';
+    const value = parseInt(localStorage.getItem(key), 10);
+    return value > 0 && value <= 0xffff ? value : 0;
   } catch (e) { /* storage blocked: no high score */
     return 0;
   }
 });
 
-EM_JS(void, s_store_score, (int score), {
+EM_JS(void, s_store, (int score, int floor), {
   try {
     localStorage.setItem('dungeonCrawler.highscore', score);
+    localStorage.setItem('dungeonCrawler.bestFloor', floor);
   } catch (e) {
   }
 });
 
-uint16_t highscore_get(void) { return (uint16_t)s_load_score(); }
+uint16_t highscore_get(void) { return (uint16_t)s_load(0); }
 
-void highscore_submit(uint16_t score) {
+uint16_t highscore_floor(void) { return (uint16_t)s_load(1); }
+
+void highscore_submit(uint16_t score, uint16_t floor) {
+  uint16_t best = highscore_get(), deepest = highscore_floor();
+
   /* no cheated high scores, including from settings saved last time */
-  if (god_used() || god_settings_saved() || score <= highscore_get())
+  if (god_used() || god_settings_saved() || (score <= best && floor <= deepest))
     return;
 
-  s_store_score(score);
+  s_store(score > best ? score : best, floor > deepest ? floor : deepest);
 }
 #else
 static const char *s_score_path(void) {
@@ -412,26 +418,33 @@ static const char *s_score_path(void) {
   return path;
 }
 
-uint16_t highscore_get(void) {
-  unsigned score = 0;
+/* "score floor"; older files have the score alone */
+static uint16_t s_read_score(int which) {
+  unsigned value[2] = {0, 0};
   FILE *file = fopen(s_score_path(), "r");
 
   if (file) {
-    if (fscanf(file, "%u", &score) != 1 || score > UINT16_MAX)
-      score = 0;
+    if (fscanf(file, "%u %u", &value[0], &value[1]) < 1)
+      value[0] = 0;
     fclose(file);
   }
 
-  return (uint16_t)score;
+  return value[which] > UINT16_MAX ? 0 : (uint16_t)value[which];
 }
 
-void highscore_submit(uint16_t score) {
-  if (god_used() || score <= highscore_get()) /* no cheated high scores */
+uint16_t highscore_get(void) { return s_read_score(0); }
+
+uint16_t highscore_floor(void) { return s_read_score(1); }
+
+void highscore_submit(uint16_t score, uint16_t floor) {
+  uint16_t best = highscore_get(), deepest = highscore_floor();
+  if (god_used() || (score <= best && floor <= deepest)) /* no cheating */
     return;
 
   FILE *file = fopen(s_score_path(), "w");
   if (file) {
-    fprintf(file, "%u\n", score);
+    fprintf(file, "%u %u\n", score > best ? score : best,
+            floor > deepest ? floor : deepest);
     fclose(file);
   }
 }

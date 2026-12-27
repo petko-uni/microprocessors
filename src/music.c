@@ -27,6 +27,7 @@ static uint32_t s_beat_time = 0;
 static uint16_t s_noise = 1;
 
 static uint32_t s_output = 0; /* what the buzzer is playing now */
+static bool s_muted = false;
 
 /* Sound effect state */
 static uint32_t s_effect_frequency = 0;
@@ -42,6 +43,8 @@ static const music_note *s_current_note(void) {
 
 /* only touch the timer on a change, as that restarts the wave */
 static void s_play(uint32_t frequency) {
+  if (s_muted)
+    frequency = 0;
   if (frequency == s_output)
     return;
 
@@ -90,6 +93,13 @@ static uint32_t s_drum(uint32_t now) {
 
 static uint8_t s_random_phrase(const music_track *track) {
   return sys_rand(0, track->length);
+}
+
+bool music_muted(void) { return s_muted; }
+
+void toggle_mute(void) {
+  s_muted = !s_muted;
+  s_play(0); /* the next note brings it back */
 }
 
 void init_music(void) {

@@ -65,11 +65,14 @@
 
 /* statistics */
 #define STAT_PITCH 7 /* a scale 1 character and its gap */
-#define LOSS_STAT_Y 44
-#define LOSS_STAT_GAP 14
-#define WIN_STAT_Y 80
+#define LOSS_STAT_Y 40
+#define LOSS_STAT_GAP 13
+#define WIN_STAT_Y 76
 #define WIN_COINS_X 10
 #define WIN_FLOOR_X 72
+#define SUMMARY_Y 86 /* between the stats and the options */
+#define SUMMARY_HURT_X 10
+#define SUMMARY_COMBO_X 64
 
 static bool s_won;
 static end_choice_t s_options[2];
@@ -151,7 +154,7 @@ static void s_draw_loss_stats(void) {
   if (get_enemy_difficulty() != ENEMY_ENDLESS)
     return;
 
-  highscore_submit(coins); /* only saved if it is a record */
+  highscore_submit(coins, get_floor()); /* only saved if a record */
 
   if (coins > get_start_best())
     print_title("NEW BEST!", 9, TITLE_SCALE, (SCREEN_W - 9 * 12 + 2) / 2,
@@ -204,6 +207,11 @@ void draw_end_screen(bool won) {
                  COLOUR_WHITE, COLOUR_BLACK);
     s_draw_loss_stats();
   }
+
+  s_draw_stat(STR_END_HURT, get_lives_lost(), SUMMARY_HURT_X, SUMMARY_Y,
+              COLOUR_RED);
+  s_draw_stat(STR_END_COMBO, get_best_streak(), SUMMARY_COMBO_X, SUMMARY_Y,
+              COLOUR_CYAN);
 
   s_show_options();
   render_infobox(); /* final coins and time */

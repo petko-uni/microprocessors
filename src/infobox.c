@@ -11,6 +11,7 @@
 #include <font5x7.h>
 #include <highscore.h>
 #include <music.h>
+#include <rooms.h>
 #include <game_config.h>
 #include <status.h>
 #include <strings.h>
@@ -88,6 +89,8 @@ static void s_render_time(void) {
   uint16_t colour = left > TEMPO_LOW_1_S   ? COLOUR_LIME
                     : left > TEMPO_LOW_3_S ? COLOUR_GOLD
                                            : COLOUR_RED;
+  if (left <= LOW_TIME_S && (left & 1))
+    colour = COLOUR_WHITE; /* flashing */
   uint8_t x = RIGHT_END + 2 - digit_count(left) * PITCH;
 
   /* wipe the digit left behind when the number gets shorter */
@@ -145,6 +148,9 @@ void step_infobox(void) {
       s_infobox_time_tick--;
       set_music_tempo_by_time(s_infobox_time_tick);
       s_should_render_infobox = true;
+
+      if (s_infobox_time_tick && s_infobox_time_tick <= LOW_TIME_S)
+        play_sound_effect(LOW_TIME_NOTE, LOW_TIME_BEEP_MS);
     }
   }
 
@@ -167,7 +173,7 @@ void penalise_infobox(cfg_u8 seconds) {
 
 void submit_endless_score(void) {
   if (s_infobox_time == 0) /* Endless mode only */
-    highscore_submit(s_infobox_coins_count);
+    highscore_submit(s_infobox_coins_count, get_floor());
 }
 
 void set_infobox_coins(cfg_u8 coins) {

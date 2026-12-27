@@ -16,9 +16,15 @@
 uint16_t highscore_get(void);
 
 /**
- * Submit a new score
- * @param score The score to submit (saved only if it beats the best)
+ * The deepest floor reached in Endless, or 0 if none yet
  */
-void highscore_submit(uint16_t score);
+uint16_t highscore_floor(void);
+
+/**
+ * Submit an Endless run
+ * @param score Coins collected (saved if it beats the best)
+ * @param floor Floor reached (saved if it beats the best)
+ */
+void highscore_submit(uint16_t score, uint16_t floor);
 
 #endif // !HIGHSCORE_H_
