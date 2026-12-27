@@ -7,6 +7,7 @@
 #ifndef INFOBOX_H_
 #define INFOBOX_H_
 
+#include <config_types.h>
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -28,7 +29,7 @@ void submit_endless_score(void);
  * Penalise the infobox (e.g., for enemy collision)
  * @param seconds Number of seconds to penalise the timer by
  */
-void penalise_infobox(uint8_t seconds);
+void penalise_infobox(cfg_u8 seconds);
 
 /**
  * Resume the infobox after being paused
@@ -49,7 +50,7 @@ void render_infobox(void);
  * Set the target number of coins to collect
  * @param coins Target coin count
  */
-void set_infobox_coins(uint8_t coins);
+void set_infobox_coins(cfg_u8 coins);
 
 /**
  * Increment the current coin count by one
@@ -72,7 +73,7 @@ void set_infobox_start_time(uint16_t time);
  * Add time to the infobox countdown timer
  * @param seconds Number of seconds to add
  */
-void add_infobox_time(uint8_t seconds);
+void add_infobox_time(cfg_u8 seconds);
 
 /**
  * Gets the running status of the game.

@@ -13,4 +13,5 @@
 
 void god_set_lives(int lives) {
   s_lives = lives < 1 ? 1 : lives > MAX_LIVES ? MAX_LIVES : lives;
+  draw_lives();
 }

@@ -109,7 +109,7 @@ static const uint16_t s_mode_select_option_colours[] = {
     COLOUR_LIME,   COLOUR_YELLOW, COLOUR_RED,
     COLOUR_ORANGE, COLOUR_CYAN,   COLOUR_WHITE};
 
-CONFIG_TABLE uint8_t s_mode_values[3][3] = {
+CONFIG_TABLE cfg_u8 s_mode_values[3][3] = {
     /* coin chance %, time limit s, coin target */
     {EASY_COIN_PERCENT, EASY_TIME_S, EASY_COIN_TARGET},
     {MEDIUM_COIN_PERCENT, MEDIUM_TIME_S, MEDIUM_COIN_TARGET},
@@ -374,7 +374,7 @@ static void mode_select_on_click() {
     DBG_INFO("Starting game in preset mode %d", s_selected_option);
     s_state = MENU_STATE_HOME_MENU;
 
-    const uint8_t *mode_values = s_mode_values[s_selected_option];
+    const cfg_u8 *mode_values = s_mode_values[s_selected_option];
 
     set_coin_generation_chance(mode_values[0]);
     set_infobox_start_time(mode_values[1]);

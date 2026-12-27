@@ -6,7 +6,7 @@
 int god_room_type(void) { return get_room_type(get_player_room()); }
 
 bool god_set_room_type(int type) {
-  uint8_t room = get_player_room();
+  room_t room = get_player_room();
   int slot = -1;
 
   for (int i = 0; i < NUM_SPECIAL; i++) {

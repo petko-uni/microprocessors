@@ -16,7 +16,7 @@ void step_infobox(void) {
 int god_coins(void) { return s_infobox_coins_count; }
 
 void god_set_coins(int coins) {
-  s_infobox_coins_count = coins < 0 ? 0 : coins > 255 ? 255 : coins;
+  s_infobox_coins_count = coins < 0 ? 0 : coins > 999 ? 999 : coins;
 }
 
 int god_time(void) { return s_infobox_time == 0 ? -1 : s_infobox_time_tick; }

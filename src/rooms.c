@@ -33,10 +33,10 @@
 /* floor layout */
 #define MAP_START (MAP_SIZE / 2)
 
-#define ROOM_STRIDE 8
-#define ROOM_ID(x, y) (uint8_t)(((y) << 3) | (x))
+#define ROOM_STRIDE (1 << ROOM_SHIFT)
+#define ROOM_ID(x, y) (room_t)(((y) << ROOM_SHIFT) | (x))
 #define ROOM_COL(id) ((id) & (ROOM_STRIDE - 1))
-#define ROOM_ROW(id) ((id) >> 3)
+#define ROOM_ROW(id) ((id) >> ROOM_SHIFT)
 
 /* a room is a 3x3 grid of tiles */
 #define TILE 42
@@ -77,7 +77,7 @@
 #define BANNER_NUMBER_X 95
 #define BANNER_Y 56
 
-#define BIT(n) (uint8_t)(1u << (n))
+#define BIT(n) (map_row_t)(1u << (n))
 
 typedef struct area {
   uint8_t x, y, w, h;
@@ -101,15 +101,15 @@ static const area_t s_doors[SIDE_COUNT] = {{TILE, 0, TILE, 1},
                                            {TILE, ROOM_PIXELS, TILE, 1}};
 
 /* one bit per room, one byte per row */
-static uint8_t s_open_north[MAP_CAPACITY];
-static uint8_t s_open_west[MAP_CAPACITY];
-static uint8_t s_coins[MAP_CAPACITY];
-static uint8_t s_visited[MAP_CAPACITY];
+static map_row_t s_open_north[MAP_CAPACITY];
+static map_row_t s_open_west[MAP_CAPACITY];
+static map_row_t s_coins[MAP_CAPACITY];
+static map_row_t s_visited[MAP_CAPACITY];
 
 static uint8_t s_x, s_y; /* current room */
 static uint8_t s_floor = 1;
 static uint8_t s_coin_chance = 0;
-static uint8_t s_exit_room, s_key_room;
+static room_t s_exit_room, s_key_room;
 static bool s_has_key = false;
 static bool s_has_map = false, s_map_wanted = false; /* this floor's */
 
@@ -139,11 +139,11 @@ static bool s_is_open_at(uint8_t x, uint8_t y, uint8_t side) {
 
 static bool s_is_open(uint8_t side) { return s_is_open_at(s_x, s_y, side); }
 
-uint8_t get_player_room(void) { return ROOM_ID(s_x, s_y); }
+room_t get_player_room(void) { return ROOM_ID(s_x, s_y); }
 
 uint8_t get_floor(void) { return s_floor; }
 
-uint8_t pick_far_room(void) {
+room_t pick_far_room(void) {
   uint8_t x, y;
   int8_t dx, dy;
 
@@ -157,20 +157,20 @@ uint8_t pick_far_room(void) {
   return ROOM_ID(x, y);
 }
 
-uint8_t random_room(void) {
+room_t random_room(void) {
   uint8_t x = sys_rand(0, MAP_SIZE);
   uint8_t y = sys_rand(0, MAP_SIZE);
 
   return ROOM_ID(x, y);
 }
 
-bool room_is_taken(uint8_t room) {
+bool room_is_taken(room_t room) {
   return (s_coins[ROOM_ROW(room)] & BIT(ROOM_COL(room))) ||
          room == s_exit_room || (room == s_key_room && !s_has_key) ||
          get_room_type(room) != ROOM_NORMAL;
 }
 
-bool is_dead_end(uint8_t room) {
+bool is_dead_end(room_t room) {
   uint8_t ways = 0;
 
   for (uint8_t i = 0; i < SIDE_COUNT; i++)
@@ -182,7 +182,7 @@ bool is_dead_end(uint8_t room) {
 
 void reveal_map(void) {
   for (uint8_t y = 0; y < MAP_SIZE; y++)
-    s_visited[y] = (uint8_t)((1u << MAP_SIZE) - 1);
+    s_visited[y] = (map_row_t)((1u << MAP_SIZE) - 1);
 
   s_has_map = s_map_wanted = true;
 }
@@ -196,23 +196,23 @@ bool take_map_request(void) {
 }
 
 /* breadth first search outwards from the target until it touches `from` */
-uint8_t next_room_towards(uint8_t from, uint8_t to, uint8_t *side) {
+room_t next_room_towards(room_t from, room_t to, uint8_t *side) {
   static const int8_t offset[SIDE_COUNT] = {-ROOM_STRIDE, -1, 1, ROOM_STRIDE};
-  uint8_t queue[MAP_CAPACITY * MAP_CAPACITY];
-  uint8_t seen[MAP_CAPACITY] = {0};
-  uint8_t head = 0, tail = 0;
+  room_t queue[MAP_CAPACITY * MAP_CAPACITY];
+  map_row_t seen[MAP_CAPACITY] = {0};
+  room_t head = 0, tail = 0;
 
   queue[tail++] = to;
   seen[ROOM_ROW(to)] = BIT(ROOM_COL(to));
 
   while (head < tail) {
-    uint8_t room = queue[head++];
+    room_t room = queue[head++];
 
     for (uint8_t i = 0; i < SIDE_COUNT; i++) {
       if (!s_is_open_at(ROOM_COL(room), ROOM_ROW(room), i))
         continue;
 
-      uint8_t next = room + offset[i];
+      room_t next = room + offset[i];
       if (next == from) {
         *side = OPPOSITE(i);
         return room;
@@ -259,8 +259,8 @@ static void s_generate_floor(void) {
   clear_room_types();
   s_exit_room = pick_far_room();
   s_key_room = s_exit_room;
-  for (uint8_t i = 0; i < KEY_TRIES || s_key_room == s_exit_room; i++) {
-    uint8_t room = random_room();
+  for (cfg_u8 i = 0; i < KEY_TRIES || s_key_room == s_exit_room; i++) {
+    room_t room = random_room();
     if (room == s_exit_room || room == get_player_room())
       continue;
 
@@ -274,7 +274,7 @@ static void s_generate_floor(void) {
   bool any_coin = false;
   for (uint8_t y = 0; y < MAP_SIZE; y++) {
     for (uint8_t x = 0; x < MAP_SIZE; x++) {
-      uint8_t room = ROOM_ID(x, y);
+      room_t room = ROOM_ID(x, y);
       if (room != get_player_room() && !room_is_taken(room) &&
           rand_chance(s_coin_chance)) {
         s_coins[y] |= BIT(x);
@@ -285,7 +285,7 @@ static void s_generate_floor(void) {
 
   /* a floor always has at least one coin */
   while (!any_coin) {
-    uint8_t room = random_room();
+    room_t room = random_room();
     if (room == get_player_room() || room_is_taken(room))
       continue;
 
@@ -349,7 +349,7 @@ static void s_draw_view_room(uint8_t x, uint8_t y) {
   uint8_t top = VIEW_OFFSET + y * VIEW_CELL + VIEW_MARGIN;
   uint8_t icon_x = left + (VIEW_ROOM - ICON_PIXELS) / 2;
   uint8_t icon_y = top + (VIEW_ROOM - ICON_PIXELS) / 2;
-  uint8_t room = ROOM_ID(x, y);
+  room_t room = ROOM_ID(x, y);
   bool here = x == s_x && y == s_y;
 
   if (here) /* a white outline: you are here */
@@ -524,7 +524,7 @@ void redraw_coin(void) {
   draw_room_item();
   draw_room_feature();
 
-  uint8_t here = get_player_room();
+  room_t here = get_player_room();
   if (here == s_key_room && !s_has_key)
     draw_icon(CENTRE_X, CENTRE_Y, s_key_icon, COLOUR_GOLD, CENTRE_SCALE);
   else if (here == s_exit_room)
@@ -580,7 +580,7 @@ void remove_coin(void) {
   if (!s_has_coin())
     return;
 
-  s_coins[s_y] &= (uint8_t)~BIT(s_x);
+  s_coins[s_y] &= (map_row_t)~BIT(s_x);
   fill_circle(COIN_X, COIN_Y, COIN_R, COLOUR_BLACK);
 }
 

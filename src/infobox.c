@@ -39,7 +39,7 @@
 static uint32_t s_last_ms = 0;
 static uint16_t s_elapsed_ms = 0;
 static bool s_should_render_infobox = true;
-static uint8_t s_infobox_coins_count = 0, s_infobox_coins_target = 0;
+static cfg_u8 s_infobox_coins_count = 0, s_infobox_coins_target = 0;
 static uint16_t s_infobox_time = 0, s_infobox_time_tick = 0;
 
 static void s_try_render_infobox_data() {
@@ -133,7 +133,7 @@ void step_infobox(void) {
   s_try_render_infobox_data();
 }
 
-void penalise_infobox(uint8_t seconds) {
+void penalise_infobox(cfg_u8 seconds) {
   if (s_infobox_time != 0) {
     s_infobox_time_tick =
         s_infobox_time_tick > seconds ? s_infobox_time_tick - seconds : 0;
@@ -153,7 +153,7 @@ void submit_endless_score(void) {
     highscore_submit(s_infobox_coins_count);
 }
 
-void set_infobox_coins(uint8_t coins) {
+void set_infobox_coins(cfg_u8 coins) {
   DBG_INFO("Setting infobox coin target to %d", coins);
   s_infobox_coins_target = coins;
 
@@ -173,7 +173,7 @@ void set_infobox_start_time(uint16_t time) {
   s_should_render_infobox = true;
 }
 
-void add_infobox_time(uint8_t seconds) {
+void add_infobox_time(cfg_u8 seconds) {
   if (s_infobox_time == 0)
     return; /* no timer in Endless */
 

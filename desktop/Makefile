@@ -19,6 +19,7 @@ GENERATED := $(BUILD)/god_config.h
 CFLAGS += -std=gnu11 -O2 -Wall -Wextra -funsigned-char
 # the settings are variables here, so signed, unlike the board's constants
 CFLAGS += -Wno-sign-compare
+CFLAGS += -DGOD_MODE # wider types, see include/config_types.h
 CFLAGS += -Iinclude -I../include -I../src -Igod -I$(BUILD) -include compat.h -include god_config.h $(shell $(SDL_CONFIG) --cflags | sed 's/-Dmain=SDL_main//')
 # on Windows, leave out SDL's own main() and keep a console for messages
 LDLIBS += $(filter-out -lSDL2main -mwindows -lmingw32 -Dmain=SDL_main,$(shell $(SDL_CONFIG) --libs))

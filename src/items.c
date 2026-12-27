@@ -65,10 +65,11 @@ CHECK_TABLE(MEDIUM_ITEM_TABLE);
 CHECK_TABLE(HARD_ITEM_TABLE);
 CHECK_TABLE(CHEST_TABLE);
 
-static uint8_t s_room[ITEM_CAPACITY], s_type[ITEM_CAPACITY];
+static room_t s_room[ITEM_CAPACITY];
+static uint8_t s_type[ITEM_CAPACITY];
 static bool s_shield = false;
 static uint16_t s_freeze_ms, s_boots_ms, s_slow_ms, s_lure_ms;
-static uint8_t s_lure_room;
+static room_t s_lure_room;
 static uint8_t s_hud_shown;
 static uint32_t s_last_ms;
 
@@ -94,7 +95,7 @@ void reset_items(void) {
   s_last_ms = nucleo_f031k6_millis;
 }
 
-item_t item_in_room(uint8_t room) {
+item_t item_in_room(room_t room) {
   for (uint8_t i = 0; i < ITEMS_PER_FLOOR; i++)
     if (s_type[i] != ITEM_NONE && s_room[i] == room)
       return (item_t)s_type[i];
@@ -103,11 +104,11 @@ item_t item_in_room(uint8_t room) {
 }
 
 /* a free room, preferring dead ends so the best finds carry some risk */
-static bool s_pick_room(uint8_t *out) {
+static bool s_pick_room(room_t *out) {
   bool found = false;
 
-  for (uint8_t i = 0; i < ITEM_PLACE_TRIES; i++) {
-    uint8_t room = random_room();
+  for (cfg_u8 i = 0; i < ITEM_PLACE_TRIES; i++) {
+    room_t room = random_room();
 
     if (room == get_player_room() || room_is_taken(room) ||
         item_in_room(room) != ITEM_NONE)
@@ -274,12 +275,12 @@ bool enemies_frozen(void) { return s_freeze_ms != 0; }
 
 bool freeze_tint(void) { return s_showing(s_freeze_ms); }
 
-bool lure_active(uint8_t *room) {
+bool lure_active(room_t *room) {
   *room = s_lure_room;
   return s_lure_ms != 0;
 }
 
-uint8_t item_move_interval(uint8_t base_ms) {
+cfg_u8 item_move_interval(cfg_u8 base_ms) {
   if (s_boots_ms)
     return (base_ms * BOOTS_INTERVAL_EIGHTHS) >> 3;
   if (s_slow_ms)

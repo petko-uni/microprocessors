@@ -53,7 +53,7 @@
 #define STAR_DIM_COLOUR (god_value[GOD_STAR_DIM_COLOUR])
 
 void god_apply_modes(void) {
-  const uint8_t values[3][3] = {
+  const cfg_u8 values[3][3] = {
       {EASY_COIN_PERCENT, EASY_TIME_S, EASY_COIN_TARGET},
       {MEDIUM_COIN_PERCENT, MEDIUM_TIME_S, MEDIUM_COIN_TARGET},
       {HARD_COIN_PERCENT, HARD_TIME_S, HARD_COIN_TARGET}};

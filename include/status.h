@@ -1,6 +1,7 @@
 #ifndef STATUS_H_
 #define STATUS_H_
 
+#include <config_types.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -9,7 +10,7 @@
 void reset_status(void); /* new game */
 void step_status(void);  /* message and streak timers */
 
-uint8_t get_lives(void);
+cfg_u8 get_lives(void);
 uint16_t get_start_best(void); /* Endless high score when this game began */
 void lose_life(void);
 bool gain_life(void); /* false if already full */

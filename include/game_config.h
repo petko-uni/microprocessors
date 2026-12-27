@@ -18,6 +18,7 @@
 #define GAME_CONFIG_H_
 
 #include <colours.h> /* IWYU pragma: keep */
+#include <config_types.h>
 #include <notes.h>   /* IWYU pragma: keep */
 
 /* turns a number setting into text, for messages that quote it */
@@ -480,6 +481,9 @@
 #define LIVES_AT_START MAX_LIVES  /* for variables set before main */
 #define TEMPO_AT_START TEMPO_NORMAL_PERCENT
 #define ENDLESS_COUNT(n) (n)      /* enemies on an Endless floor */
+#define START_SPOT(i) (i)         /* where the i-th enemy stands in a room */
+#define ENEMIES_BLOCK 1           /* they can't walk through each other */
+#define HEARTS_SHOWN MAX_LIVES    /* more lives than this show as a number */
 
 /* =========================================================================
  * Limit checks

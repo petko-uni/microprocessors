@@ -99,64 +99,58 @@ static void s_limit(int id, int low, int high) {
     god_value[id] = high;
 }
 
-/* keeps values where the game can't crash or hang */
+/*
+ * The desktop has wide types and big arrays, so what's left are the limits of
+ * the 128 x 160 screen, and values that would crash or hang the game.
+ */
 static void s_sanitise(void) {
   for (int i = 0; i < GOD_COUNT; i++) {
     int low = 0, high = 65535;
 
     if (s_named(i, "_MS"))
-      low = 1;
-    if (s_named(i, "_MOVE_MS"))
-      high = i == GOD_PLAYER_MOVE_MS ? 170 : 255;
+      low = 1; /* several of these are divided by */
     if (s_named(i, "SPIKE_") && s_named(i, "_MS"))
-      high = 20000;
+      high = 20000; /* a whole cycle is counted in 16 bits */
     if (s_named(i, "_PERCENT"))
-      high = s_named(i, "TEMPO") ? 1000 : 100;
+      high = s_named(i, "TEMPO") ? 65535 : 100;
     if (s_named(i, "TEMPO") && s_named(i, "_PERCENT"))
-      low = 10;
+      low = 1;
     if (s_named(i, "_TIME_S") || s_named(i, "_COIN_TARGET") ||
         s_named(i, "TIME_S_M"))
-      low = 1, high = 255;
+      low = 1, high = 999; /* three digits fit the info box */
     if (s_named(i, "PENALTY_S") || s_named(i, "BONUS_S"))
-      high = i == GOD_STREAK_BONUS_S ? 9 : 255;
+      high = i == GOD_STREAK_BONUS_S ? 9 : 999; /* 9: the message's width */
     if (s_named(i, "_SHIFT"))
       high = 15;
     if (s_named(i, "EIGHTHS"))
-      high = 16;
-    if (s_named(i, "_ENEMY_COUNT"))
-      high = 9;
-    if (s_named(i, "_ROOMS"))
-      high = 16;
-
-    if (s_named(i, "_TRIES"))
-      high = 255; /* counted in a byte: any higher loops forever */
-    if (i == GOD_WIPE_DELAY_MS)
-      high = 100; /* the rest would look like a freeze */
-    if (i == GOD_FLOOR_BANNER_MS || i == GOD_JINGLE_NOTE_MS)
-      high = 3000;
+      high = 32; /* five times as slow, twice over, still fits */
+    if (s_named(i, "_MOVE_MS"))
+      high = i == GOD_PLAYER_MOVE_MS ? 2000 : 10000;
 
     s_limit(i, low, high);
   }
 
-  s_limit(GOD_MAX_ENEMIES, 1, 9);
-  /* the player's time per pixel has to stay under 256 */
-  s_limit(GOD_PLAYER_MOVE_MS, 1,
-          255 * 64 / ((8 + SLOW_EXTRA_EIGHTHS) * (8 + WEB_SLOW_EIGHTHS)));
-  s_limit(GOD_BOOTS_INTERVAL_EIGHTHS, 1, 255 * 8 / PLAYER_MOVE_MS);
+  /* array sizes in god_capacity.h */
+  s_limit(GOD_MAX_ENEMIES, 1, 200);
   s_limit(GOD_NUM_AMBUSHERS, 0, MAX_ENEMIES);
-  s_limit(GOD_MAP_SIZE, 2, 8);
-  s_limit(GOD_SPAWN_DISTANCE, 0, 2 * (MAP_SIZE / 2));
-  s_limit(GOD_ITEMS_PER_FLOOR, 1, 16);
+  s_limit(GOD_EASY_ENEMY_COUNT, 0, MAX_ENEMIES);
+  s_limit(GOD_MEDIUM_ENEMY_COUNT, 0, MAX_ENEMIES);
+  s_limit(GOD_HARD_ENEMY_COUNT, 0, MAX_ENEMIES);
+  s_limit(GOD_MAP_SIZE, 2, 16); /* bigger can't be drawn on the screen */
+  s_limit(GOD_ITEMS_PER_FLOOR, 1, 200);
   s_limit(GOD_HARD_ITEMS_PER_FLOOR, 0, ITEMS_PER_FLOOR);
-  s_limit(GOD_MAX_LIVES, 1, 9);
-  s_limit(GOD_TREASURE_COINS, 1, 99);
-  s_limit(GOD_ENTRY_GAP, 1, 20);
+
+  s_limit(GOD_MAX_LIVES, 1, 999);
+  s_limit(GOD_TREASURE_COINS, 1, 99); /* the message's width */
+  s_limit(GOD_SPAWN_DISTANCE, 0, 2 * (MAP_SIZE / 2)); /* or it never finds one */
+  s_limit(GOD_ENTRY_GAP, 1, 40); /* further would be inside a wall */
   s_limit(GOD_PLAYER_START_X, 43, 70);
   s_limit(GOD_PLAYER_START_Y, 43, 68);
   s_limit(GOD_PLAYER_STEPS_PER_FRAME, 1, 255);
   s_limit(GOD_WALK_STRIDE, 1, 255);
-  s_limit(GOD_SPARK_STEPS, 0, 20);
-  s_limit(GOD_SPARK_SPACING, 0, 10);
+  s_limit(GOD_SPARK_STEPS, 0, 255);
+  s_limit(GOD_SPARK_SPACING, 0, 255);
+  s_limit(GOD_STREAK_FOR_LIFE, 0, 255);
   s_limit(GOD_KICK_FALL_HZ, 0, (KICK_START_HZ - 1) / KICK_MS);
 
   /* the wipe steps across 128 pixels, so it must divide into it */
@@ -167,15 +161,17 @@ static void s_sanitise(void) {
   /* the maze needs room for you, the key, the exit and a coin */
   static const int rooms[] = {GOD_WEB_ROOMS, GOD_SPIKE_ROOMS,
                               GOD_SHRINE_ROOMS, GOD_TREASURE_ROOMS};
-  for (int i = 0; i < ARRAY_LEN(rooms); i++)
+  for (int i = 0; i < ARRAY_LEN(rooms); i++) {
+    s_limit(rooms[i], 0, 252);
     while (god_value[rooms[i]] &&
            TREASURE_ROOMS + SHRINE_ROOMS + SPIKE_ROOMS + WEB_ROOMS >
                MAP_SIZE * MAP_SIZE - 4)
       god_value[rooms[i]]--;
+  }
 
   s_limit(GOD_RANDOM_COIN_PERCENT_MAX, RANDOM_COIN_PERCENT_MIN, 100);
-  s_limit(GOD_RANDOM_TIME_S_MAX, RANDOM_TIME_S_MIN, 65535);
-  s_limit(GOD_RANDOM_COIN_TARGET_MAX, RANDOM_COIN_TARGET_MIN, 255);
+  s_limit(GOD_RANDOM_TIME_S_MAX, RANDOM_TIME_S_MIN, 999);
+  s_limit(GOD_RANDOM_COIN_TARGET_MAX, RANDOM_COIN_TARGET_MIN, 999);
 }
 
 void god_apply(void) {
@@ -188,7 +184,7 @@ void god_apply(void) {
 static void s_set(int id, int value) {
   int size = MAP_SIZE;
   int special = TREASURE_ROOMS + SHRINE_ROOMS + SPIKE_ROOMS + WEB_ROOMS;
-  int which = TREASURE_ROOMS * 512 + SHRINE_ROOMS * 64 + SPIKE_ROOMS * 8;
+  int treasure = TREASURE_ROOMS, shrine = SHRINE_ROOMS, spike = SPIKE_ROOMS;
 
   god_value[id] = value;
   s_sanitise();
@@ -197,7 +193,8 @@ static void s_set(int id, int value) {
   /* these can't change under a floor's feet: build a new one */
   if (size != MAP_SIZE ||
       special != TREASURE_ROOMS + SHRINE_ROOMS + SPIKE_ROOMS + WEB_ROOMS ||
-      which != TREASURE_ROOMS * 512 + SHRINE_ROOMS * 64 + SPIKE_ROOMS * 8)
+      treasure != TREASURE_ROOMS || shrine != SHRINE_ROOMS ||
+      spike != SPIKE_ROOMS)
     god_new_floor();
 }
 

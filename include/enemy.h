@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include <config_types.h>
+
 #define ENEMY_W 10
 #define ENEMY_H 12
 
@@ -25,7 +27,7 @@ void hurt_player(void); /* a hit: a shield blocks it, else it costs a life */
 bool enemy_covers(uint8_t x, uint8_t y, uint8_t w, uint8_t h);
 void step_enemies(void);
 void step_hit_effect(void); /* call every loop */
-bool enemy_in_room(uint8_t room);
+bool enemy_in_room(room_t room);
 void resume_enemies(uint32_t paused_ms); /* a pause costs them no time */
 
 /* Draws one shadow figure; look_x and look_y (0 or 1) shift its eyes */

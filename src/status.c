@@ -35,7 +35,8 @@
 static const uint8_t s_heart[ICON_SIZE] = {0x6c, 0xfe, 0xfe, 0xfe,
                                            0x7c, 0x38, 0x10, 0x00};
 
-static uint8_t s_lives = LIVES_AT_START, s_streak = 0;
+static cfg_u8 s_lives = LIVES_AT_START;
+static uint8_t s_streak = 0;
 static uint16_t s_message_ms = 0, s_streak_ms = 0;
 static uint32_t s_last_ms = 0;
 static uint16_t s_start_best = 0;
@@ -59,15 +60,22 @@ void reset_status(void) {
 uint16_t get_start_best(void) { return s_start_best; }
 
 void draw_lives(void) {
-  fill_rect(HEART_X - 2, HEART_Y - 2, MAX_LIVES * HEART_PITCH + 3,
+  fill_rect(HEART_X - 2, HEART_Y - 2, HEARTS_SHOWN * HEART_PITCH + 3,
             ICON_SIZE + 3, COLOUR_BLACK);
+
+  if (MAX_LIVES > HEARTS_SHOWN) { /* one heart and a number */
+    draw_icon(HEART_X, HEART_Y, s_heart, COLOUR_RED, 1);
+    print_number(s_lives, 1, HEART_X + HEART_PITCH + 2, HEART_Y, COLOUR_WHITE,
+                 COLOUR_BLACK);
+    return;
+  }
 
   for (uint8_t i = 0; i < MAX_LIVES; i++)
     draw_icon(HEART_X + i * HEART_PITCH, HEART_Y, s_heart,
               i < s_lives ? COLOUR_RED : COLOUR_MAROON, 1);
 }
 
-uint8_t get_lives(void) { return s_lives; }
+cfg_u8 get_lives(void) { return s_lives; }
 
 void lose_life(void) {
   if (s_lives)

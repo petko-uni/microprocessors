@@ -22,7 +22,7 @@
 
 #define NUM_SPECIAL                                                            \
   (TREASURE_ROOMS + SHRINE_ROOMS + SPIKE_ROOMS + WEB_ROOMS)
-#define NO_ROOM 0xff
+#define NO_ROOM ((room_t)~0u)
 
 /* the floor art is made of 8x8 cells */
 #define CELL 8
@@ -53,7 +53,7 @@ static const uint16_t s_spike_colours[] = {COLOUR_GRAY, COLOUR_SILVER,
                                            COLOUR_RED};
 
 /* rooms of each type, in the order of room_type_t */
-static uint8_t s_rooms[SPECIAL_ROOM_CAPACITY];
+static room_t s_rooms[SPECIAL_ROOM_CAPACITY];
 static uint16_t s_cycle_ms = 0;
 static uint32_t s_last_ms = 0, s_paint_ms = 0;
 static uint8_t s_painted_x, s_painted_y; /* where the player was */
@@ -69,7 +69,7 @@ static room_type_t s_type_of(uint8_t index) {
   return ROOM_WEB;
 }
 
-room_type_t get_room_type(uint8_t room) {
+room_type_t get_room_type(room_t room) {
   for (uint8_t i = 0; i < NUM_SPECIAL; i++)
     if (s_rooms[i] == room)
       return s_type_of(i);
@@ -87,8 +87,8 @@ void place_room_types(void) {
   for (uint8_t i = 0; i < NUM_SPECIAL; i++) {
     bool reward = s_type_of(i) <= ROOM_SHRINE;
 
-    for (uint8_t tries = 0; tries < ROOM_PLACE_TRIES; tries++) {
-      uint8_t room = random_room();
+    for (cfg_u8 tries = 0; tries < ROOM_PLACE_TRIES; tries++) {
+      room_t room = random_room();
       if (room == get_player_room() || room_is_taken(room))
         continue;
 
@@ -194,7 +194,7 @@ void enter_room_type(void) {
 }
 
 /* treasure and shrines are gone once used */
-static void s_use_up(uint8_t room) {
+static void s_use_up(room_t room) {
   for (uint8_t i = 0; i < NUM_SPECIAL; i++)
     if (s_rooms[i] == room)
       s_rooms[i] = NO_ROOM;
@@ -205,7 +205,7 @@ static void s_use_up(uint8_t room) {
   redraw_minimap();
 }
 
-static void s_touch_feature(uint8_t room, room_type_t type) {
+static void s_touch_feature(room_t room, room_type_t type) {
   static bool was_on = false;
   bool on = s_player_on(CENTRE_X, CENTRE_Y, CENTRE_SIZE, CENTRE_SIZE);
   bool arrived = on && !was_on;
@@ -216,7 +216,7 @@ static void s_touch_feature(uint8_t room, room_type_t type) {
 
   if (type == ROOM_TREASURE) {
     s_use_up(room);
-    for (uint8_t i = 0; i < TREASURE_COINS; i++)
+    for (cfg_u8 i = 0; i < TREASURE_COINS; i++)
       inc_infobox_coins();
     streak_coin();
     start_sparkle(CENTRE_X + CENTRE_SIZE / 2, CENTRE_Y + CENTRE_SIZE / 2);
@@ -235,7 +235,7 @@ void step_room_type(void) {
   uint32_t elapsed = now - s_last_ms;
   s_last_ms = now;
 
-  uint8_t room = get_player_room();
+  room_t room = get_player_room();
   room_type_t type = get_room_type(room);
   if (type == ROOM_NORMAL)
     return;
@@ -270,7 +270,7 @@ void step_room_type(void) {
     paint_room_floor();
 }
 
-uint8_t room_move_interval(uint8_t base_ms) {
+cfg_u8 room_move_interval(cfg_u8 base_ms) {
   if (get_room_type(get_player_room()) == ROOM_WEB &&
       s_player_on(WEB_X, WEB_X + 4, WEB_SIZE, WEB_SIZE))
     return base_ms + ((base_ms * WEB_SLOW_EIGHTHS) >> 3);
@@ -278,7 +278,7 @@ uint8_t room_move_interval(uint8_t base_ms) {
   return base_ms;
 }
 
-uint16_t room_type_map_colour(uint8_t room, uint16_t otherwise) {
+uint16_t room_type_map_colour(room_t room, uint16_t otherwise) {
   room_type_t type = get_room_type(room);
 
   if (type == ROOM_TREASURE)

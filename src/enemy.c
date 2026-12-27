@@ -42,9 +42,9 @@
 #define FLASH_PHASES (FLASH_COUNT * 2)
 
 typedef struct level {
-  uint8_t count;       /* enemies alive at once */
-  uint8_t move_ms;     /* time per pixel: lower is faster */
-  uint8_t penalty_s;   /* seconds lost when hit */
+  cfg_u8 count;        /* enemies alive at once */
+  cfg_u8 move_ms;      /* time per pixel: lower is faster */
+  cfg_u8 penalty_s;    /* seconds lost when hit */
   uint16_t wait_ms;    /* warning time before they move */
   uint16_t hop_ms;     /* time to cross a room you aren't in */
   uint16_t respawn_ms; /* time before one appears again */
@@ -71,13 +71,15 @@ static const uint8_t s_start_pos[][2] = {{46, 46}, {72, 72}, {72, 46},
                                          {46, 72}, {59, 59}, {59, 46},
                                          {59, 72}, {46, 59}, {72, 59}};
 
-_Static_assert(ENEMY_CAPACITY >= 1 && ENEMY_CAPACITY <= LEN_OF(s_start_pos),
+_Static_assert(ENEMY_CAPACITY >= 1 &&
+                   START_SPOT(ENEMY_CAPACITY - 1) < LEN_OF(s_start_pos),
                "MAX_ENEMIES must be 1 to 9");
 
 typedef struct enemy {
   character body;
   uint32_t next_ms;
-  uint8_t room, door; /* door: the one it came through, if it walked in */
+  room_t room;
+  uint8_t door; /* door: the one it came through, if it walked in */
   bool active, on_screen, spawning, visible, x_first;
 } enemy_t;
 
@@ -151,7 +153,7 @@ void resume_enemies(uint32_t paused_ms) {
     s_enemies[i].next_ms += paused_ms;
 }
 
-bool enemy_in_room(uint8_t room) {
+bool enemy_in_room(room_t room) {
   for (uint8_t i = 0; i < MAX_ENEMIES; i++)
     if (s_enemies[i].active && s_enemies[i].room == room)
       return true;
@@ -257,7 +259,7 @@ static bool s_try_step(enemy_t *e, bool x_axis, uint8_t tx, uint8_t ty) {
     return false;
 
   for (uint8_t i = 0; i < MAX_ENEMIES; i++)
-    if (&s_enemies[i] != e && s_enemies[i].active && s_enemies[i].on_screen &&
+    if (ENEMIES_BLOCK && &s_enemies[i] != e && s_enemies[i].active && s_enemies[i].on_screen &&
         s_hits(&next, &s_enemies[i].body))
       return false;
 
@@ -370,7 +372,7 @@ static void s_appear(enemy_t *e, uint8_t x, uint8_t y, uint8_t door) {
 
 void enter_room_enemies(void) {
   const character *player = get_character();
-  uint8_t here = get_player_room();
+  room_t here = get_player_room();
 
   s_last_x = player->x;
   s_last_y = player->y;
@@ -382,7 +384,7 @@ void enter_room_enemies(void) {
       continue;
 
     if (e->room == here) {
-      s_appear(e, s_start_pos[i][0], s_start_pos[i][1], NO_DOOR);
+      s_appear(e, s_start_pos[START_SPOT(i)][0], s_start_pos[START_SPOT(i)][1], NO_DOOR);
     } else if (e->on_screen) {
       /* left behind: it has to walk to the door before it can follow */
       uint8_t side;
@@ -433,13 +435,14 @@ static void s_step_away(enemy_t *e, uint8_t index) {
     e->on_screen = false;
     e->room = pick_far_room();
   } else {
-    uint8_t side, target;
+    uint8_t side;
+    room_t target;
     if (!lure_active(&target))
       target = get_player_room();
     if (e->room == target)
       return; /* waiting at the bait */
 
-    uint8_t next = next_room_towards(e->room, target, &side);
+    room_t next = next_room_towards(e->room, target, &side);
 
     if (next == get_player_room()) {
       uint8_t door = OPPOSITE(side);

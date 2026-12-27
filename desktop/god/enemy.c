@@ -130,7 +130,7 @@ void god_spawn_enemy(bool here) {
 
   if (here) {
     e->room = get_player_room();
-    s_appear(e, s_start_pos[i][0], s_start_pos[i][1], NO_DOOR);
+    s_appear(e, s_start_pos[START_SPOT(i)][0], s_start_pos[START_SPOT(i)][1], NO_DOOR);
   } else {
     e->on_screen = false;
     e->room = pick_far_room();

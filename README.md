@@ -86,6 +86,8 @@ Press **Shift** while playing to open a menu. The game waits while it is open.
 
 Arrows move and change values (Ctrl for 10 at a time, PgUp/PgDn for 100), Enter picks, Backspace goes back, Shift closes. On a setting, Enter puts its default back.
 
+God mode goes well past the board's limits: floors up to 16x16, 200 enemies, 200 items, 999 lives, coins and seconds. What is still capped is what would not fit on the 128x160 screen, or would crash or freeze the game.
+
 Changes last until you quit; nothing is written to the files. Once the menu has been opened, that run's score isn't saved as a high score.
 
 New numbers added to `game_config.h` appear in the menu on the next build. A new table or array that is built from a setting may also need a change in `desktop/god/`.

@@ -56,7 +56,7 @@ void god_set_wall(int side, bool open) {
       (side == SIDE_LEFT && !x))
     return; /* the edge of the floor */
 
-  uint8_t *bits = side == SIDE_TOP || side == SIDE_BOTTOM ? &s_open_north[y]
+  map_row_t *bits = side == SIDE_TOP || side == SIDE_BOTTOM ? &s_open_north[y]
                                                           : &s_open_west[y];
   *bits = open ? *bits | BIT(x) : *bits & ~BIT(x);
 }
