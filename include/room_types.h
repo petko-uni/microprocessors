@@ -28,6 +28,7 @@ void enter_room_type(void); /* call after the player changes room */
 void step_room_type(void);  /* call every loop while playing */
 void paint_room_floor(void);  /* webs and spikes, around whoever is there */
 void draw_room_feature(void); /* the treasure or shrine, if any */
+uint16_t room_type_colour(uint8_t x, uint8_t y); /* its floor art there */
 
 cfg_u8 room_move_interval(cfg_u8 base_ms); /* the player's ms per pixel */
 uint16_t room_type_map_colour(room_t room, uint16_t otherwise);

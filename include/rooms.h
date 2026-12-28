@@ -59,6 +59,12 @@ bool colliding_with_walls(const character *const player);
 
 void set_coin_generation_chance(uint8_t percentage);
 void redraw_coin(void);
+
+/* what is on the floor of this room at a pixel: black, or some of its art */
+uint16_t floor_colour(uint8_t x, uint8_t y);
+
+/* whether an 8x8 picture drawn at scale 1 or 2 is lit, x and y from its corner */
+bool art_pixel(const uint8_t *rows, uint8_t x, uint8_t y, uint8_t scale);
 void draw_centre_icon(const uint8_t *rows, uint16_t colour); /* 8x8, doubled */
 void remove_coin(void);
 

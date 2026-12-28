@@ -188,6 +188,38 @@ void draw_room_feature(void) {
     draw_centre_icon(s_shrine_icon, SHRINE_COLOUR);
 }
 
+/* what the floor art has at (x, y), matching what is painted */
+uint16_t room_type_colour(uint8_t x, uint8_t y) {
+  const uint8_t *art;
+  uint16_t colour;
+  uint8_t col, row, scale = 1;
+
+  switch (get_room_type(get_player_room())) {
+  case ROOM_SHRINE: /* stays while your lives are full */
+    art = s_shrine_icon, colour = SHRINE_COLOUR, scale = CENTRE_SCALE;
+    col = x - CENTRE_X, row = y - CENTRE_Y;
+    break;
+  case ROOM_WEB:
+    col = x - WEB_X, row = y - (WEB_X + 4);
+    if (col >= WEB_SIZE || row >= WEB_SIZE)
+      return COLOUR_BLACK;
+    art = s_web_art, colour = COLOUR_GRAY;
+    col &= CELL - 1, row &= CELL - 1;
+    break;
+  case ROOM_SPIKES:
+    col = x - SPIKE_X, row = y - (SPIKE_X + 4);
+    if (col >= SPIKE_CELLS * SPIKE_PITCH || row >= SPIKE_CELLS * SPIKE_PITCH)
+      return COLOUR_BLACK;
+    art = s_spike_art[s_spikes()], colour = s_spike_colours[s_spikes()];
+    col %= SPIKE_PITCH, row %= SPIKE_PITCH;
+    break;
+  default:
+    return COLOUR_BLACK;
+  }
+
+  return art_pixel(art, col, row, scale) ? colour : COLOUR_BLACK;
+}
+
 void enter_room_type(void) {
   s_cycle_ms = 0; /* spikes always start down as you walk in */
   s_spiked = false;
@@ -266,8 +298,10 @@ void step_room_type(void) {
 
   const character *player = get_character();
   if (changed || player->x != s_painted_x || player->y != s_painted_y ||
-      now - s_paint_ms >= REPAINT_MS)
+      now - s_paint_ms >= REPAINT_MS) {
     paint_room_floor();
+    render_character(); /* the floor shows through them */
+  }
 }
 
 cfg_u8 room_move_interval(cfg_u8 base_ms) {

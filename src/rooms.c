@@ -576,6 +576,24 @@ void draw_centre_icon(const uint8_t *rows, uint16_t colour) {
   }
 }
 
+/* the key, stairs and treasure are gone the moment you touch them */
+uint16_t floor_colour(uint8_t x, uint8_t y) {
+  if (get_player_room() == s_exit_room && !s_has_key)
+    return art_pixel(s_locked_icon, x - CENTRE_X, y - CENTRE_Y, CENTRE_SCALE)
+               ? LOCKED_COLOUR
+               : COLOUR_BLACK;
+
+  return room_type_colour(x, y);
+}
+
+bool art_pixel(const uint8_t *rows, uint8_t x, uint8_t y, uint8_t scale) {
+  uint8_t size = ICON_PIXELS * scale; /* scale is 1 or 2 */
+  if (x >= size || y >= size) /* including left of or above it */
+    return false;
+
+  return rows[y >> (scale - 1)] & (0x80 >> (x >> (scale - 1)));
+}
+
 /* puts back whatever is in the middle of the room */
 void redraw_coin(void) {
   if (s_has_coin())
@@ -703,14 +721,6 @@ void step_rooms(void) {
   if (s_leaning(player)) {
     s_open_secret();
     return;
-  }
-
-  /* your trail wipes a locked door or unused shrine: put it straight back */
-  static uint8_t last_x, last_y;
-  if ((player->x != last_x || player->y != last_y) && !s_has_coin() &&
-      item_in_room(get_player_room()) == ITEM_NONE) {
-    last_x = player->x, last_y = player->y;
-    redraw_coin();
   }
 
   static bool was_on_centre = false;

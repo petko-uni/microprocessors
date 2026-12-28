@@ -32,24 +32,60 @@ static character s_char;
 
 character *get_character(void) { return &s_char; }
 
-void render_character(void) {
-  int dx = s_char.x - s_char.oldx;
-  int dy = s_char.y - s_char.oldy;
-  int w = s_char.width, h = s_char.height;
+/*
+ * The sprite's empty pixels show whatever is on the floor behind it. Nothing
+ * can be read back from the screen (and there's no RAM for a copy), so the
+ * room is asked what belongs at each pixel.
+ */
+#define LEAVE (-1) /* a pixel that needn't be drawn */
 
-  if (abs(dx) >= w || abs(dy) >= h) {
-    fill_rect(s_char.oldx, s_char.oldy, w, h, COLOUR_BLACK);
-  } else {
-    if (dx)
-      fill_rect(dx > 0 ? s_char.oldx : s_char.x + w, s_char.oldy, abs(dx), h,
-                COLOUR_BLACK);
-    if (dy)
-      fill_rect(s_char.oldx, dy > 0 ? s_char.oldy : s_char.y + h, w, abs(dy),
-                COLOUR_BLACK);
+static int32_t s_pixel(uint8_t x, uint8_t y, bool vacated) {
+  /* wraps round to a big number when left of or above the sprite */
+  uint8_t col = x - s_char.x, row = y - s_char.y;
+
+  if (col < s_char.width && row < s_char.height) {
+    if (vacated)
+      return LEAVE; /* already drawn with the sprite */
+
+    if (s_char.orientation & ORIENTATION_HORIZONTAL)
+      col = s_char.width - 1 - col;
+    if (s_char.orientation & ORIENTATION_VERTICAL)
+      row = s_char.height - 1 - row;
+
+    uint16_t colour = IMG_pixel(s_char.img_data, col, row);
+    if (colour != COLOUR_BLACK)
+      return colour;
   }
 
-  put_image(s_char.x, s_char.y, s_char.width, s_char.height, s_char.img_data,
-            s_char.orientation);
+  return floor_colour(x, y);
+}
+
+/* a sprite sized box, in runs of one colour to keep SPI traffic down */
+static void s_paint(uint8_t left, uint8_t top, bool vacated) {
+  for (uint8_t y = top; y < top + s_char.height; y++) {
+    uint8_t start = left;
+    int32_t colour = s_pixel(left, y, vacated);
+
+    for (uint8_t x = left + 1; x <= left + s_char.width; x++) {
+      bool more = x < left + s_char.width;
+      int32_t next = more ? s_pixel(x, y, vacated) : LEAVE;
+      if (more && next == colour)
+        continue;
+
+      if (colour != LEAVE)
+        fill_rect(start, y, x - start, 1, colour);
+      start = x;
+      colour = next;
+    }
+  }
+}
+
+/* each pixel is written once, so nothing flickers */
+void render_character(void) {
+  s_paint(s_char.x, s_char.y, false);
+
+  if (s_char.x != s_char.oldx || s_char.y != s_char.oldy)
+    s_paint(s_char.oldx, s_char.oldy, true); /* what it has moved off */
 }
 
 void init_character(void) {
