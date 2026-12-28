@@ -66,6 +66,8 @@ static bool s_inverted = false;
 static uint8_t s_pressed = 0; /* key presses not yet read */
 static bool s_god_wanted = false;
 static uint32_t s_paused_ms = 0; /* time the game has spent paused by the page */
+/* the game time the current run of ticks started at */
+static uint32_t s_sound_batch = 0;
 
 /* the game's clock, which stands still while the page has it paused */
 uint32_t desktop_ticks(void) { return SDL_GetTicks() - s_paused_ms; }
@@ -160,16 +162,20 @@ EM_JS(void, s_web_init, (void), {
   });
 });
 
-EM_JS(void, s_web_voice, (int index, int frequency, int volume), {
+EM_JS(void, s_web_voice, (int index, int frequency, int volume, int ahead), {
   const voice = Module.voices && Module.voices[index];
   if (!voice)
     return;
-  const now = Module.SDL2.audioContext.currentTime;
+  let at = Module.SDL2.audioContext.currentTime;
+  if (ahead < 0) /* silence now, dropping anything still to come */
+    voice.gain.gain.cancelScheduledValues(at);
+  else
+    at += ahead / 1000;
 
   if (frequency)
-    voice.tone.frequency.setValueAtTime(frequency, now);
+    voice.tone.frequency.setValueAtTime(frequency, at);
   /* a few ms to get there, so it doesn't click */
-  voice.gain.gain.setTargetAtTime(frequency ? volume / 32767 : 0, now, 0.003);
+  voice.gain.gain.setTargetAtTime(frequency ? volume / 32767 : 0, at, 0.003);
 });
 #else
 /* runs on SDL's audio thread */
@@ -216,8 +222,14 @@ void init_nucleo_f031k6_sound(void) {
 /* passes the voices on, or silence while the game is held up */
 static void s_apply_voices(bool silent) {
 #ifdef __EMSCRIPTEN__
+  /* how far into this catch-up run the game is */
+  int ahead = (int)(nucleo_f031k6_millis - s_sound_batch);
+  if (ahead < 0)
+    ahead = 0;
+
   for (int v = 0; v < NUM_VOICES; v++)
-    s_web_voice(v, silent ? 0 : s_voices[v].frequency, s_voices[v].volume);
+    s_web_voice(v, silent ? 0 : s_voices[v].frequency, s_voices[v].volume,
+                silent ? -1 : ahead);
 #else
   if (s_audio)
     SDL_PauseAudioDevice(s_audio, silent);
@@ -374,26 +386,49 @@ static void s_wait_while_paused(void) {
 }
 #endif
 
+/*
+ * The game counts on going round its loop every millisecond, as on the board,
+ * but a browser may only wake it every 4 to 30ms, and differently on each
+ * phone. So the game's clock is stepped a millisecond at a time, and only
+ * sleeps once it has caught up with the real one.
+ */
+#define MAX_LAG_MS 100 /* further behind than this: skip, don't catch up */
+
 /* the game calls this every loop, so it also updates the window and sound */
 void nucleo_f031k6_delay(uint32_t ms) {
   static uint32_t last_frame = 0;
-  uint32_t start = desktop_ticks();
+  uint32_t start = nucleo_f031k6_millis;
 
   do {
+    uint32_t behind = desktop_ticks() - nucleo_f031k6_millis;
+    if (behind > MAX_LAG_MS)
+      nucleo_f031k6_millis = desktop_ticks();
+    else if (behind == 0) {
+      /* caught up: the only place the browser or the system gets a turn */
 #ifdef __EMSCRIPTEN__
-    s_wait_while_paused();
+      s_wait_while_paused();
 #endif
+      /* drawing can wait for the browser too, so it is done from here */
+      if (SDL_GetTicks() - last_frame >= FRAME_MS) {
+        last_frame = SDL_GetTicks();
+        s_present();
+      }
+      SDL_Delay(1);
+      s_sound_batch = nucleo_f031k6_millis;
+      continue;
+    }
+
+    nucleo_f031k6_millis++;
     s_handle_events();
     tick_music(); /* the board does this from SysTick */
 
-    if (SDL_GetTicks() - last_frame >= FRAME_MS) {
+    /* a device that never catches up still has to show something */
+    if (SDL_GetTicks() - last_frame >= MAX_LAG_MS) {
       last_frame = SDL_GetTicks();
       s_present();
     }
-
-    SDL_Delay(1);
-    nucleo_f031k6_millis = desktop_ticks();
-  } while (nucleo_f031k6_millis - start < ms);
+  } while (nucleo_f031k6_millis == start ||
+           nucleo_f031k6_millis - start < ms);
 }
 
 /* ------------------------------------------------------------------ input */
@@ -404,7 +439,6 @@ bool read_latest_input(input_status *status) {
   static uint8_t previous = 0;
 
   s_handle_events();
-  nucleo_f031k6_millis = desktop_ticks();
 
   if (s_god_wanted) {
     s_god_wanted = false;
@@ -533,3 +567,4 @@ char *itoa(int value, char *buffer, int base) {
   return buffer;
 }
 #endif
+
